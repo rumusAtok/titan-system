@@ -38,9 +38,9 @@ function IncidentDialog({ id, onClose }: { id: string | null; onClose: () => voi
             {i.acknowledged_by && <p className="text-sm text-ink-muted">Acknowledged by {i.acknowledged_by} at {dateTime(i.acknowledged_at)}.</p>}
 
             {tasks.data?.map((t) => (
-              <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-300 bg-sky-50 p-3">
-                <p className="text-sm text-sky-900">
-                  <span className="font-semibold">{t.stage_name}</span> is waiting for you ({titleCase(t.role)}).
+              <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-100 bg-brand-50 p-3">
+                <p className="text-sm text-brand-900">
+                  <span className="font-medium">{t.stage_name}</span> is waiting for you ({titleCase(t.role)}).
                 </p>
                 <Button variant="primary" onClick={() => setDeciding(t)}>
                   {t.stage_key === 'acknowledge' ? 'Acknowledge' : 'Resolve'}
@@ -58,7 +58,7 @@ function IncidentDialog({ id, onClose }: { id: string | null; onClose: () => voi
             <InlineError error={close.error} />
 
             <div>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">Timeline</h3>
+              <h3 className="mb-2 text-xs font-medium text-ink-muted">Timeline</h3>
               <ol className="max-h-56 space-y-2 overflow-y-auto border-l border-line pl-4" tabIndex={0} aria-label="Incident timeline">
                 {i.timeline.map((t: any) => (
                   <li key={t.id} className="text-sm">
@@ -149,7 +149,7 @@ export default function IotPage() {
           markLine: {
             symbol: 'none',
             silent: true,
-            data: thresholds.map((t) => ({ yAxis: t.threshold, name: t.name, lineStyle: { color: t.severity === 'critical' ? '#b91c1c' : '#d97706', type: 'dashed' }, label: { formatter: `${t.severity} ${t.threshold} m`, position: 'end' } })),
+            data: thresholds.map((t) => ({ yAxis: t.threshold, name: t.name, lineStyle: { color: t.severity === 'critical' ? '#c8312f' : '#d97706', type: 'dashed' }, label: { formatter: `${t.severity} ${t.threshold} m`, position: 'end' } })),
           },
         },
       ],
@@ -231,7 +231,7 @@ export default function IotPage() {
             <>
               <SimulatedTag />
               <label htmlFor="device-select" className="sr-only">Sensor</label>
-              <select id="device-select" value={deviceId} onChange={(e) => setDeviceId(e.target.value)} className={`${inputClass} w-auto`}>
+              <select id="device-select" value={deviceId} onChange={(e) => setDeviceId(e.target.value)} className={`${inputClass} w-auto!`}>
                 {(devices.data ?? []).map((d) => (
                   <option key={d.id} value={d.id}>{d.name}</option>
                 ))}
@@ -268,7 +268,7 @@ export default function IotPage() {
 
       <section aria-label="Latest sensor measurements" className="mt-6">
         <div className="mb-2 flex items-center gap-2">
-          <h2 className="text-sm font-semibold text-ink">Latest measurements</h2>
+          <h2 className="text-sm font-medium text-ink">Latest measurements</h2>
           <SimulatedTag />
         </div>
         <QueryView query={latest} what="Latest measurements" isEmpty={() => tiles.length === 0} empty={<Card><EmptyState title="No measurements received yet">Start the sensor simulator to publish synthetic readings.</EmptyState></Card>}>
@@ -277,12 +277,12 @@ export default function IotPage() {
               {tiles.map((t) => {
                 const level = t.readings.water_level;
                 return (
-                  <div key={t.device_id} className="rounded-lg border border-line bg-surface p-4 shadow-sm">
+                  <div key={t.device_id} className="rounded-xl border border-line bg-surface p-4">
                     <div className="flex items-start justify-between gap-2">
                       <p className="min-w-0 truncate text-sm font-medium text-ink" title={t.name}>{t.name}</p>
                       <StatusBadge status={t.status} />
                     </div>
-                    <p className="mt-2 text-3xl font-semibold tabular-nums text-ink">
+                    <p className="mt-2 text-3xl font-medium tabular-nums text-ink">
                       {level ? number(level.value, 2) : '—'} <span className="text-base font-normal text-ink-muted">m</span>
                     </p>
                     <p className="mt-1 text-xs text-ink-muted">

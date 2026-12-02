@@ -17,6 +17,26 @@
   },
   "openapi": "3.0.0",
   "paths": {
+    "/planning/calendar": {
+      "get": {
+        "operationId": "PlanningController_calendar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Planned maintenance between two dates (at most 62 days): opened preventive work orders, inspection rounds and future plan dates",
+        "tags": [
+          "maintenance-planning"
+        ]
+      }
+    },
     "/planning/inspection-plans": {
       "get": {
         "operationId": "PlanningController_inspectionPlans",
@@ -854,6 +874,56 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "maintenance"
+        ]
+      }
+    },
+    "/work-orders/{id}/checklist": {
+      "put": {
+        "operationId": "MaintenanceController_saveChecklist",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "done": {
+                    "items": {
+                      "maximum": 39,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "maxItems": 40,
+                    "type": "array"
+                  },
+                  "expected_version": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "done",
+                  "expected_version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save which checklist items are ticked while the work is in progress (the assigned technician, or a planner)",
         "tags": [
           "maintenance"
         ]

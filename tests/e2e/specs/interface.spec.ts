@@ -68,7 +68,7 @@ test.describe('pages are fed by the real API', () => {
     await expect(cards).toContainText(`${summary.sensors.online} of ${summary.sensors.devices} sensors online`);
     await expect(page.getByRole('img', { name: /water level per sensor/i })).toBeVisible();
     await expect(page.getByRole('img', { name: /incidents by severity/i })).toBeVisible();
-    await expect(page.getByText('Simulated data').first()).toBeVisible();
+    await expect(page.getByText('Simulated sensors').first()).toBeVisible();
 
     const services = new Set(calls.filter((c) => c.status === 200).map((c) => c.url.split('/api/')[1]!.split('/')[0]));
     for (const expected of ['analytics', 'incident', 'workflow', 'asset', 'tenant', 'notification']) expect(services, `called ${expected}`).toContain(expected);
@@ -250,11 +250,11 @@ test.describe('error, empty, unauthorised and degraded states', () => {
     );
     await login(page, 'anna.analyst');
     const degraded = page.locator('[data-state="degraded"]');
-    await expect(degraded.first()).toContainText('Service unavailable');
+    await expect(degraded.first()).toContainText('Not reachable right now');
     await expect(degraded.first().getByRole('button', { name: 'Retry' })).toBeVisible();
     // Other panels, fed by other services, still render.
     await expect(page.getByTestId('kpi-cards')).toBeVisible();
-    await expect(page.getByRole('img', { name: /assets by lifecycle status/i })).toBeVisible();
+    await expect(page.getByRole('list', { name: /assets by lifecycle status/i })).toBeVisible();
   });
 
   test('an unknown address returns a 404 page', async ({ page }) => {

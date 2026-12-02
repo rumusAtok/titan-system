@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Bulkhead, BulkheadFullError, CircuitBreaker, CircuitOpenError, retry, TimeoutError, withTimeout } from './resilience.js';
+import { Bulkhead, BulkheadFullError, CancelledError, CircuitBreaker, CircuitOpenError, retry, TimeoutError, withTimeout } from './resilience.js';
 
 const fail = () => Promise.reject(new Error('boom'));
 const ok = () => Promise.resolve('ok');
@@ -21,6 +21,17 @@ describe('CircuitBreaker', () => {
     await breaker.run(ok);
     await expect(breaker.run(fail)).rejects.toThrow();
     expect(breaker.status).toBe('closed');
+  });
+
+  it('ignores a cancelled call: it neither counts as a failure nor resets the count', async () => {
+    const breaker = new CircuitBreaker('svc', { failureThreshold: 2, now: () => 0 });
+    const cancelled = () => Promise.reject(new CancelledError());
+    for (let i = 0; i < 5; i++) await expect(breaker.run(cancelled)).rejects.toBeInstanceOf(CancelledError);
+    expect(breaker.status).toBe('closed');
+    await expect(breaker.run(fail)).rejects.toThrow('boom');
+    await expect(breaker.run(cancelled)).rejects.toBeInstanceOf(CancelledError);
+    await expect(breaker.run(fail)).rejects.toThrow('boom');
+    expect(breaker.status).toBe('open');
   });
 
   it('allows one trial call after the reset timeout and closes on success', async () => {

@@ -10,10 +10,10 @@ import { titleCase } from '@/lib/format';
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
-        {description && <p className="mt-1 max-w-3xl text-sm text-ink-muted">{description}</p>}
+        <h1 className="text-[28px] font-medium leading-9 text-ink">{title}</h1>
+        {description && <p className="mt-1 max-w-2xl text-sm text-ink-secondary">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -23,12 +23,12 @@ export function PageHeader({ title, description, actions }: { title: string; des
 export function Card({ title, description, actions, children, className = '', padded = true }: { title?: string; description?: string; actions?: ReactNode; children: ReactNode; className?: string; padded?: boolean }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={title ? headingId : undefined} className={`rounded-lg border border-line bg-surface shadow-sm ${className}`}>
+    <section aria-labelledby={title ? headingId : undefined} className={`rounded-xl border border-line bg-surface ${className}`}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
           <div>
             {title && (
-              <h2 id={headingId} className="text-sm font-semibold text-ink">
+              <h2 id={headingId} className="text-sm font-medium text-ink">
                 {title}
               </h2>
             )}
@@ -37,23 +37,28 @@ export function Card({ title, description, actions, children, className = '', pa
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </header>
       )}
-      <div className={padded ? 'p-4' : ''}>{children}</div>
+      <div className={padded ? 'p-5' : ''}>{children}</div>
     </section>
   );
 }
 
 type Tone = 'neutral' | 'ok' | 'warn' | 'danger' | 'info';
 
-const TONE: Record<Tone, string> = {
-  neutral: 'bg-slate-100 text-slate-700 ring-slate-300',
-  ok: 'bg-green-50 text-green-800 ring-green-300',
-  warn: 'bg-amber-50 text-amber-900 ring-amber-300',
-  danger: 'bg-red-50 text-red-800 ring-red-300',
-  info: 'bg-sky-50 text-sky-800 ring-sky-300',
-};
+// Status reads as a small dot plus a word: the colour carries the meaning, the text keeps it readable.
+const DOT: Record<Tone, string> = { neutral: 'bg-slate-400', ok: 'bg-ok', warn: 'bg-warn', danger: 'bg-danger', info: 'bg-brand-600' };
 
 export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${TONE[tone]}`}>{children}</span>;
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-ink-secondary">
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT[tone]}`} aria-hidden="true" />
+      {children}
+    </span>
+  );
+}
+
+/** A record reference (INC-2026-000139, PR-2026-000004 …), set like a logbook stamp. */
+export function Ref({ children }: { children: ReactNode }) {
+  return <span className="whitespace-nowrap font-mono text-[13px] tracking-normal">{children}</span>;
 }
 
 const STATUS_TONE: Record<string, Tone> = {
@@ -73,35 +78,39 @@ const STATUS_TONE: Record<string, Tone> = {
 };
 
 /** Status shown as text plus colour, never colour alone. */
-export function StatusBadge({ status }: { status: string | null | undefined }) {
+/** `tones` overrides the shared mapping where a word means something else (an open quotation request is not an alarm). */
+export function StatusBadge({ status, tones }: { status: string | null | undefined; tones?: Record<string, 'neutral' | 'ok' | 'warn' | 'danger' | 'info'> }) {
   if (!status) return <Badge>—</Badge>;
-  return <Badge tone={STATUS_TONE[status] ?? 'neutral'}>{titleCase(status)}</Badge>;
+  return <Badge tone={tones?.[status] ?? STATUS_TONE[status] ?? 'neutral'}>{titleCase(status)}</Badge>;
 }
 
 export function Button({ variant = 'secondary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'ghost' }) {
   const styles = {
     primary: 'bg-brand-600 text-white hover:bg-brand-700 border-transparent',
-    secondary: 'bg-white text-ink hover:bg-slate-50 border-line',
-    danger: 'bg-red-700 text-white hover:bg-red-800 border-transparent',
-    ghost: 'bg-transparent text-ink-muted hover:bg-slate-100 border-transparent',
+    secondary: 'bg-surface text-ink hover:bg-raised border-line',
+    danger: 'bg-surface text-danger hover:bg-red-50 border-line',
+    ghost: 'bg-transparent text-ink-secondary hover:bg-raised hover:text-ink border-transparent',
   }[variant];
   return (
     <button
       type="button"
       {...props}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
+      className={`inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-medium transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${styles} ${className}`}
     />
   );
 }
 
+/** A stat is a number: a label, the figure, and what it compares to. A dot marks a figure that needs attention. */
 export function Stat({ label, value, hint, tone = 'neutral' }: { label: string; value: ReactNode; hint?: ReactNode; tone?: Tone }) {
-  const accent = { neutral: 'border-l-slate-300', ok: 'border-l-green-600', warn: 'border-l-amber-500', danger: 'border-l-red-600', info: 'border-l-sky-600' }[tone];
   return (
-    <div className={`rounded-lg border border-line border-l-4 bg-surface p-4 shadow-sm ${accent}`}>
-      <dt className="text-xs font-medium uppercase tracking-wide text-ink-muted">{label}</dt>
-      <dd className="mt-1">
-        <span className="block text-2xl font-semibold tabular-nums text-ink" data-stat-value>{value}</span>
-        {hint && <span className="mt-1 block text-xs text-ink-muted">{hint}</span>}
+    <div className="rounded-xl border border-line bg-surface p-5">
+      <dt className="flex items-center gap-1.5 text-[13px] text-ink-secondary">
+        {(tone === 'danger' || tone === 'warn') && <span className={`h-1.5 w-1.5 rounded-full ${DOT[tone]}`} aria-hidden="true" />}
+        {label}
+      </dt>
+      <dd className="mt-2">
+        <span className="block text-[28px] font-medium leading-8 tabular-nums text-ink" data-stat-value>{value}</span>
+        {hint && <span className="mt-1.5 block text-xs text-ink-muted">{hint}</span>}
       </dd>
     </div>
   );
@@ -110,8 +119,8 @@ export function Stat({ label, value, hint, tone = 'neutral' }: { label: string; 
 /** Marks a panel whose figures come from synthetic (simulated) data. */
 export function SimulatedTag() {
   return (
-    <span title="Generated by the sensor simulator; not real measurements" className="inline-flex items-center rounded border border-dashed border-violet-400 bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-800">
-      Simulated data
+    <span title="Generated by the sensor simulator; not real measurements" className="text-xs text-ink-muted">
+      Simulated sensors
     </span>
   );
 }
@@ -121,7 +130,7 @@ export function SimulatedTag() {
 export function Spinner({ label = 'Loading…' }: { label?: string }) {
   return (
     <div role="status" aria-live="polite" className="flex items-center gap-2 p-4 text-sm text-ink-muted">
-      <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600" aria-hidden="true" />
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-ink-muted" aria-hidden="true" />
       {label}
     </div>
   );
@@ -129,8 +138,8 @@ export function Spinner({ label = 'Loading…' }: { label?: string }) {
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
-      <Inbox className="h-8 w-8 text-slate-400" aria-hidden="true" />
+    <div className="flex flex-col items-center gap-1.5 px-4 py-12 text-center">
+      <Inbox className="h-5 w-5 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
       <p className="text-sm font-medium text-ink">{title}</p>
       {children && <div className="max-w-md text-sm text-ink-muted">{children}</div>}
     </div>
@@ -142,7 +151,7 @@ export function ErrorState({ error, onRetry, what = 'This information' }: { erro
   if (e?.isForbidden) {
     return (
       <div role="alert" data-state="unauthorized" className="flex flex-col items-center gap-1 px-4 py-10 text-center">
-        <Lock className="h-8 w-8 text-slate-400" aria-hidden="true" />
+        <Lock className="h-5 w-5 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
         <p className="text-sm font-medium text-ink">Not authorised</p>
         <p className="max-w-md text-sm text-ink-muted">Your role does not include access to this. Ask a tenant administrator if you need it.</p>
       </div>
@@ -151,9 +160,9 @@ export function ErrorState({ error, onRetry, what = 'This information' }: { erro
   if (e?.isUnavailable) {
     return (
       <div role="alert" data-state="degraded" className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-        <PlugZap className="h-8 w-8 text-amber-500" aria-hidden="true" />
-        <p className="text-sm font-medium text-ink">Service unavailable</p>
-        <p className="max-w-md text-sm text-ink-muted">{what} comes from a service that is not running or not reachable right now. The rest of the platform keeps working.</p>
+        <PlugZap className="h-5 w-5 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
+        <p className="text-sm font-medium text-ink">Not reachable right now</p>
+        <p className="max-w-md text-sm text-ink-muted">{what} comes from a service that is not answering. Everything else keeps working.</p>
         {onRetry && (
           <Button onClick={onRetry}>
             <RefreshCw className="h-4 w-4" aria-hidden="true" /> Retry
@@ -164,7 +173,7 @@ export function ErrorState({ error, onRetry, what = 'This information' }: { erro
   }
   return (
     <div role="alert" data-state="error" className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-      <AlertTriangle className="h-8 w-8 text-red-500" aria-hidden="true" />
+      <AlertTriangle className="h-5 w-5 text-danger" strokeWidth={1.5} aria-hidden="true" />
       <p className="text-sm font-medium text-ink">Something went wrong</p>
       <p className="max-w-md text-sm text-ink-muted">{error instanceof Error ? error.message : 'Unexpected error'}</p>
       {e?.correlationId && <p className="font-mono text-xs text-ink-muted">Reference: {e.correlationId}</p>}
@@ -190,7 +199,7 @@ export function InlineError({ error }: { error: unknown }) {
   const e = error instanceof ApiError ? error : null;
   const details = Array.isArray(e?.details) ? (e!.details as Array<{ field?: string; path?: string; message: string }>) : [];
   return (
-    <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+    <div role="alert" className="rounded-lg border border-red-200 bg-red-50/60 px-3 py-2.5 text-sm text-danger">
       <p className="font-medium">{error instanceof Error ? error.message : 'Request failed'}</p>
       {details.length > 0 && (
         <ul className="mt-1 list-disc pl-5">
@@ -208,14 +217,14 @@ export function InlineError({ error }: { error: unknown }) {
 
 // --- forms ----------------------------------------------------------------------
 
-const INPUT = 'block w-full rounded-md border border-line bg-white px-3 py-1.5 text-sm text-ink shadow-sm placeholder:text-slate-400 disabled:bg-slate-50';
+const INPUT = 'block h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-slate-300 disabled:bg-raised [&:is(textarea)]:h-auto [&:is(textarea)]:py-2';
 
 export function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: (props: { id: string; 'aria-describedby'?: string; required?: boolean }) => ReactNode }) {
   const id = useId();
   const hintId = `${id}-hint`;
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-ink">
+      <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-ink">
         {label}
         {required && (
           <span className="text-red-700" aria-hidden="true">
@@ -226,7 +235,7 @@ export function Field({ label, hint, required, children }: { label: string; hint
       </label>
       {children({ id, 'aria-describedby': hint ? hintId : undefined, required })}
       {hint && (
-        <p id={hintId} className="mt-1 text-xs text-ink-muted">
+        <p id={hintId} className="mt-1.5 text-xs text-ink-muted">
           {hint}
         </p>
       )}
@@ -249,14 +258,14 @@ export function Dialog({ open, onClose, title, children, footer }: { open: boole
     if (!open && el.open) el.close();
   }, [open]);
   return (
-    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} onCancel={onClose} className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-lg border border-line p-0 shadow-xl backdrop:bg-slate-900/50">
-      <div className="border-b border-line px-5 py-3">
-        <h2 id={titleId} className="text-base font-semibold text-ink">
+    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} onCancel={onClose} className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-2xl border border-line p-0 shadow-[0_8px_24px_rgba(0,0,0,0.08)] backdrop:bg-slate-900/30">
+      <div className="border-b border-line px-6 py-4">
+        <h2 id={titleId} className="text-base font-medium text-ink">
           {title}
         </h2>
       </div>
-      <div className="px-5 py-4">{children}</div>
-      {footer && <div className="flex justify-end gap-2 border-t border-line bg-slate-50 px-5 py-3">{footer}</div>}
+      <div className="px-6 py-5">{children}</div>
+      {footer && <div className="flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">{footer}</div>}
     </dialog>
   );
 }
@@ -317,20 +326,20 @@ export function DataTable<T>({ caption, columns, rows, rowKey, onRowOpen, filter
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
         <label htmlFor={filterId} className="sr-only">
           Filter {caption}
         </label>
         <input id={filterId} type="search" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(0); }} placeholder={filterPlaceholder} className={`${INPUT} max-w-xs`} />
         {toolbar}
         <details className="relative ml-auto">
-          <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm text-ink shadow-sm hover:bg-slate-50">
-            <Columns3 className="h-4 w-4" aria-hidden="true" /> Columns
+          <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-ink-secondary transition-colors hover:bg-raised">
+            <Columns3 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" /> Columns
           </summary>
-          <fieldset className="absolute right-0 z-20 mt-1 w-52 rounded-md border border-line bg-white p-2 shadow-lg">
+          <fieldset className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-line bg-surface p-2 shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
             <legend className="sr-only">Visible columns</legend>
             {columns.map((c) => (
-              <label key={c.key} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-50">
+              <label key={c.key} className="flex h-8 items-center gap-2 rounded-lg px-2 text-sm hover:bg-raised">
                 <input
                   type="checkbox"
                   checked={!hidden.has(c.key)}
@@ -346,14 +355,14 @@ export function DataTable<T>({ caption, columns, rows, rowKey, onRowOpen, filter
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
         <table className="min-w-full divide-y divide-line text-sm">
           <caption className="sr-only">{caption}</caption>
-          <thead className="bg-slate-50">
+          <thead>
             <tr>
               {visible.map((c) => {
                 const active = sort?.key === c.key;
                 return (
-                  <th key={c.key} scope="col" aria-sort={active ? (sort!.dir === 1 ? 'ascending' : 'descending') : undefined} className={`whitespace-nowrap px-4 py-2 text-xs font-semibold uppercase tracking-wide text-ink-muted ${c.align === 'right' ? 'text-right' : 'text-left'}`}>
+                  <th key={c.key} scope="col" aria-sort={active ? (sort!.dir === 1 ? 'ascending' : 'descending') : undefined} className={`whitespace-nowrap px-5 py-2.5 text-xs font-medium text-ink-muted ${c.align === 'right' ? 'text-right' : 'text-left'}`}>
                     {c.value ? (
-                      <button type="button" className="inline-flex items-center gap-1 uppercase hover:text-ink" onClick={() => setSort(active ? (sort!.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: 1 })}>
+                      <button type="button" className="inline-flex items-center gap-1 hover:text-ink" onClick={() => setSort(active ? (sort!.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: 1 })}>
                         {c.header}
                         {active && (sort!.dir === 1 ? <ArrowUp className="h-3 w-3" aria-hidden="true" /> : <ArrowDown className="h-3 w-3" aria-hidden="true" />)}
                       </button>
@@ -367,11 +376,11 @@ export function DataTable<T>({ caption, columns, rows, rowKey, onRowOpen, filter
           </thead>
           <tbody className="divide-y divide-line">
             {shown.map((row) => (
-              <tr key={rowKey(row)} className={onRowOpen ? 'hover:bg-brand-50' : undefined}>
+              <tr key={rowKey(row)} className="transition-colors duration-150 hover:bg-raised">
                 {visible.map((c, i) => (
-                  <td key={c.key} className={`px-4 py-2 align-top ${c.align === 'right' ? 'text-right tabular-nums' : ''}`}>
+                  <td key={c.key} className={`h-11 px-5 py-2.5 align-middle ${c.align === 'right' ? 'whitespace-nowrap text-right tabular-nums' : ''}`}>
                     {i === 0 && onRowOpen ? (
-                      <button type="button" onClick={() => onRowOpen(row)} className="text-left font-medium text-brand-700 underline-offset-2 hover:underline">
+                      <button type="button" onClick={() => onRowOpen(row)} className="text-left font-medium text-ink underline-offset-4 hover:text-brand-700 hover:underline">
                         {c.cell(row)}
                       </button>
                     ) : (
@@ -385,7 +394,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, onRowOpen, filter
         </table>
       </div>
       {processed.length === 0 && <EmptyState title={rows.length === 0 ? emptyTitle : 'No records match the filter'} />}
-      <div className="flex items-center justify-between border-t border-line px-4 py-2 text-xs text-ink-muted">
+      <div className="flex items-center justify-between border-t border-line px-5 py-2.5 text-xs text-ink-muted">
         <span aria-live="polite">
           {processed.length} of {rows.length} record{rows.length === 1 ? '' : 's'}
         </span>
@@ -410,8 +419,8 @@ export function KeyValue({ items }: { items: Array<[string, ReactNode]> }) {
     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
       {items.map(([k, v]) => (
         <div key={k} className="min-w-0">
-          <dt className="text-xs font-medium uppercase tracking-wide text-ink-muted">{k}</dt>
-          <dd className="mt-0.5 break-words text-sm text-ink">{v}</dd>
+          <dt className="text-xs text-ink-muted">{k}</dt>
+          <dd className="mt-1 break-words text-sm text-ink">{v}</dd>
         </div>
       ))}
     </dl>

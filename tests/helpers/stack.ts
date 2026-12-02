@@ -11,6 +11,13 @@ import { api, claimsOf, config, rawApi, sleep, TENANT_A, TENANT_B, TENANT_C, TEN
 
 export { api, claimsOf, config, rawApi, sleep, TENANT_A, TENANT_B, TENANT_C, TENANT_D, tokenFor, waitFor };
 
+// The demo environment (ADR-0019) holds a story for showing TITAN to people, and these tests add
+// records of their own ("Contract test fair", TEST- sensors raising flood alerts). Refuse it.
+const target = await rawApi('adam.admin', 'GET', '/api/platform/health').catch(() => undefined);
+if (target?.body?.environment === 'demo' && process.env.TITAN_TESTS_ON_DEMO !== 'yes') {
+  throw new Error('The running stack is the demo environment. Switch with `npm run demo:dev` (or set TITAN_TESTS_ON_DEMO=yes and reseed the demo afterwards).');
+}
+
 export const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 /** Short unique suffix so repeated test runs never collide on unique columns. */

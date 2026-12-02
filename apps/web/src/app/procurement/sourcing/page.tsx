@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { ActionButton, money, PackInactive, usePackActive } from '@/components/module-kit';
-import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, PageHeader, QueryView, StatusBadge, inputClass } from '@/components/ui';
+import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, PageHeader, QueryView, StatusBadge, inputClass, Ref } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
@@ -11,6 +11,7 @@ import { dateTime } from '@/lib/format';
 const BUYERS = ['procurement_officer', 'tenant_admin'];
 const BUDGET_SETTERS = ['tenant_admin', 'department_head'];
 const KEYS = [['sourcing'], ['procurement']];
+const RFQ_TONES = { open: 'info', awarded: 'ok', cancelled: 'neutral' } as const;
 
 function NewRfq({ open, onClose }: { open: boolean; onClose: () => void }) {
   const client = useQueryClient();
@@ -37,7 +38,7 @@ function NewRfq({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onClose={onClose} title="New request for quotation" footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="rfq">Create</Button></>}>
       <form id="rfq" className="space-y-3" onSubmit={(e: FormEvent) => { e.preventDefault(); create.mutate(); }}>
-        <p className="text-xs text-ink-muted">TITAN does not contact suppliers: send the request yourself and record the quotations you receive.</p>
+        <p className="text-xs text-ink-muted">After creating the request, send each supplier a personal portal link from its page, or record the quotations you receive.</p>
         <Field label="Title" required>{(p) => <input {...p} className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
         <div className="grid grid-cols-3 gap-3">
           <Field label="Deliver to">{(p) => <input {...p} className={inputClass} value={location} onChange={(e) => setLocation(e.target.value.toUpperCase())} />}</Field>
@@ -54,12 +55,74 @@ function NewRfq({ open, onClose }: { open: boolean; onClose: () => void }) {
         <fieldset>
           <legend className="mb-1 text-sm font-medium">Invite suppliers</legend>
           {(suppliers.data ?? []).map((s) => (
-            <label key={s.code} className="mr-4 inline-flex items-center gap-1 text-sm"><input type="checkbox" checked={invited.includes(s.code)} onChange={(e) => setInvited(e.target.checked ? [...invited, s.code] : invited.filter((x) => x !== s.code))} /> {s.code}</label>
+            <label key={s.code} className="mr-4 inline-flex items-center gap-1.5 text-sm"><input type="checkbox" checked={invited.includes(s.code)} onChange={(e) => setInvited(e.target.checked ? [...invited, s.code] : invited.filter((x) => x !== s.code))} /> {s.name}</label>
           ))}
         </fieldset>
         <InlineError error={create.error} />
       </form>
     </Dialog>
+  );
+}
+
+/** Where a supplier's portal link stands, in words a buyer reads at a glance. */
+function linkStatus(i: any): { text: string; tone: 'neutral' | 'ok' | 'warn' | 'info' } {
+  if (i.revoked_at) return { text: 'Link withdrawn', tone: 'neutral' };
+  if (i.submitted_at) return { text: `Quoted ${dateTime(i.submitted_at)}`, tone: 'ok' };
+  if (new Date(i.expires_at).getTime() < Date.now()) return { text: 'Link expired', tone: 'warn' };
+  if (i.opened_at) return { text: `Opened ${dateTime(i.opened_at)}`, tone: 'info' };
+  return { text: `Sent ${dateTime(i.issued_at)}`, tone: 'neutral' };
+}
+
+function Invitations({ r, buyer }: { r: any; buyer: boolean }) {
+  const [issued, setIssued] = useState<any>(null);
+  const [copied, setCopied] = useState(false);
+  const byCode = new Map<string, any>((r.invitations ?? []).map((i: any) => [i.supplier_code, i]));
+  return (
+    <section aria-labelledby="invitations-heading" className="space-y-3">
+      <div>
+        <h3 id="invitations-heading" className="text-sm font-medium text-ink">Supplier portal</h3>
+        <p className="text-xs text-ink-muted">Each invited supplier can get a personal link to enter prices themselves. Links stop working after the reply date. E-mail goes to the local Mailpit inbox only.</p>
+      </div>
+      <ul className="divide-y divide-line rounded-xl border border-line">
+        {r.invited.map((s: any) => {
+          const inv = byCode.get(s.code);
+          const status = inv ? linkStatus(inv) : null;
+          return (
+            <li key={s.code} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-ink">{s.name} <span className="text-ink-muted"><Ref>{s.code}</Ref></span></p>
+                <p className="text-xs text-ink-muted">{inv?.email ?? 'No e-mail on file: copy the link and pass it on'}</p>
+              </div>
+              {status ? <Badge tone={status.tone}>{status.text}</Badge> : <span className="text-xs text-ink-muted">No link yet</span>}
+              {buyer && r.status === 'open' && (
+                <span className="flex gap-2">
+                  <ActionButton invalidate={KEYS} run={() => api(`/api/procurement/rfqs/${r.id}/invitations`, { method: 'POST', body: { supplier_code: s.code } })} onDone={(res) => { setCopied(false); setIssued(res); }}>
+                    {inv && !inv.revoked_at ? 'Send new link' : 'Send link'}
+                  </ActionButton>
+                  {inv && !inv.revoked_at && (
+                    <ActionButton variant="ghost" invalidate={KEYS} confirm={`Withdraw the link of ${s.name}? It stops working at once.`} run={() => api(`/api/procurement/rfqs/${r.id}/invitations/${s.code}/revoke`, { method: 'POST' })}>
+                      Withdraw
+                    </ActionButton>
+                  )}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <Dialog open={issued !== null} onClose={() => setIssued(null)} title="Link ready" footer={<Button variant="primary" onClick={() => setIssued(null)}>Done</Button>}>
+        {issued && (
+          <div className="space-y-3 text-sm">
+            <p>{issued.emailed ? <>Sent to {issued.email}. Open Mailpit to see the message.</> : <>No e-mail was sent. Pass this link to the supplier yourself.</>}</p>
+            <p className="text-ink-secondary">The link is shown only now. It works until {dateTime(issued.expires_at)}; sending a new link replaces it.</p>
+            <div className="flex gap-2">
+              <input aria-label="Supplier link" readOnly className={`${inputClass} font-mono text-xs`} value={issued.link} onFocus={(e) => e.currentTarget.select()} />
+              <Button onClick={() => void navigator.clipboard.writeText(issued.link).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy'}</Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
+    </section>
   );
 }
 
@@ -72,34 +135,57 @@ function RfqDetail({ id }: { id: string }) {
   const [lead, setLead] = useState('');
   const [reason, setReason] = useState('');
   const [awarded, setAwarded] = useState<any>(null);
+  const th = 'h-10 px-3 text-left text-xs font-medium text-ink-muted';
+  const td = 'h-10 px-3 tabular-nums';
   return (
     <Card title="Request for quotation">
       <QueryView query={rfq} what="The request for quotation">
         {(r) => (
-          <div className="space-y-4 text-sm">
-            <h2 className="text-base font-semibold">{r.reference_no} · {r.title} <StatusBadge status={r.status} /></h2>
-            <p className="text-ink-muted">Deliver to {r.delivery_location} · answers by {r.respond_by} · invited: {r.invited.map((s: any) => s.code).join(', ')}</p>
-            <table className="w-full text-left">
-              <thead><tr><th>#</th><th>Item</th><th>Qty</th><th>Catalogue price</th>{r.quotations.map((q: any) => <th key={q.id}>{q.supplier_code}{q.lowest ? ' (lowest)' : ''}</th>)}</tr></thead>
-              <tbody>
-                {r.lines.map((l: any) => (
-                  <tr key={l.line_no}>
-                    <td>{l.line_no}</td><td>{l.sku} · {l.name}</td><td>{l.quantity} {l.unit}</td><td>{money(l.unit_cost, l.currency)}</td>
-                    {r.quotations.map((q: any) => <td key={q.id}>{money(q.lines.find((x: any) => x.line_no === l.line_no)?.unit_cost, q.currency)}</td>)}
+          <div className="space-y-6 text-sm">
+            <div>
+              <h2 className="flex flex-wrap items-center gap-x-3 text-base font-medium text-ink"><Ref>{r.reference_no}</Ref> {r.title} <StatusBadge status={r.status} tones={RFQ_TONES} /></h2>
+              <p className="mt-1 text-ink-muted">Deliver to {r.delivery_location} · replies by {r.respond_by}</p>
+            </div>
+            <div className="overflow-x-auto rounded-xl border border-line">
+              <table className="w-full min-w-[36rem]">
+                <caption className="sr-only">Quotations compared line by line</caption>
+                <thead className="border-b border-line">
+                  <tr>
+                    <th className={th}>Line</th><th className={th}>Item</th><th className={`${th} text-right`}>Quantity</th><th className={`${th} text-right`}>Catalogue price</th>
+                    {r.quotations.map((q: any) => (
+                      <th key={q.id} className={`${th} text-right`}>
+                        <span className={q.lowest ? 'text-brand-700' : 'text-ink'}>{q.supplier_code}</span>
+                        <span className="block font-normal">{q.lowest ? 'Lowest · ' : ''}{q.source === 'supplier_portal' ? 'Via portal' : 'Recorded by buyer'}</span>
+                      </th>
+                    ))}
                   </tr>
-                ))}
-                <tr className="font-semibold"><td colSpan={4}>Total</td>{r.quotations.map((q: any) => <td key={q.id}>{money(q.total_amount, q.currency)}{q.lead_time_days !== null ? ` · ${q.lead_time_days} d` : ''}</td>)}</tr>
-              </tbody>
-            </table>
-            {r.status === 'open' && buyer && (
-              <>
-                <fieldset className="space-y-2 rounded border border-line p-3">
-                  <legend className="px-1 font-medium">Record a quotation</legend>
-                  <Field label="Supplier">{(p) => <select {...p} className={inputClass} value={supplier} onChange={(e) => setSupplier(e.target.value)}><option value="">Choose…</option>{r.invited.map((s: any) => <option key={s.code} value={s.code}>{s.code}</option>)}</select>}</Field>
+                </thead>
+                <tbody className="divide-y divide-line">
                   {r.lines.map((l: any) => (
-                    <Field key={l.line_no} label={`Unit price, line ${l.line_no} (${l.sku})`}>{(p) => <input {...p} type="number" min="0" step="0.01" className={inputClass} value={prices[l.line_no] ?? ''} onChange={(e) => setPrices({ ...prices, [l.line_no]: e.target.value })} />}</Field>
+                    <tr key={l.line_no}>
+                      <td className={td}>{l.line_no}</td><td className="h-10 px-3">{l.name} <span className="text-ink-muted"><Ref>{l.sku}</Ref></span></td>
+                      <td className={`${td} text-right`}>{l.quantity} {l.unit}</td><td className={`${td} text-right text-ink-muted`}>{money(l.unit_cost, l.currency)}</td>
+                      {r.quotations.map((q: any) => <td key={q.id} className={`${td} text-right`}>{money(q.lines.find((x: any) => x.line_no === l.line_no)?.unit_cost, q.currency)}</td>)}
+                    </tr>
                   ))}
-                  <Field label="Lead time (days)">{(p) => <input {...p} type="number" min="0" className={inputClass} value={lead} onChange={(e) => setLead(e.target.value)} />}</Field>
+                  <tr>
+                    <td colSpan={4} className="h-10 px-3 font-medium">Total</td>
+                    {r.quotations.map((q: any) => <td key={q.id} className={`${td} text-right font-medium ${q.lowest ? 'text-brand-700' : ''}`}>{money(q.total_amount, q.currency)}{q.lead_time_days !== null ? <span className="block text-xs font-normal text-ink-muted">{q.lead_time_days} days</span> : null}</td>)}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            {r.quotations.length === 0 && <p className="text-ink-muted">No quotations yet.</p>}
+            <Invitations r={r} buyer={buyer} />
+            {r.status === 'open' && buyer && (
+              <div className="grid gap-4 lg:grid-cols-2">
+                <fieldset className="space-y-3 rounded-xl border border-line p-4">
+                  <legend className="px-1 text-sm font-medium">Record a quotation received by e-mail or phone</legend>
+                  <Field label="Supplier">{(p) => <select {...p} className={inputClass} value={supplier} onChange={(e) => setSupplier(e.target.value)}><option value="">Choose…</option>{r.invited.map((s: any) => <option key={s.code} value={s.code}>{s.name}</option>)}</select>}</Field>
+                  {r.lines.map((l: any) => (
+                    <Field key={l.line_no} label={`Unit price, line ${l.line_no} (${l.name})`}>{(p) => <input {...p} type="number" min="0" step="0.01" className={inputClass} value={prices[l.line_no] ?? ''} onChange={(e) => setPrices({ ...prices, [l.line_no]: e.target.value })} />}</Field>
+                  ))}
+                  <Field label="Lead time in days">{(p) => <input {...p} type="number" min="0" className={inputClass} value={lead} onChange={(e) => setLead(e.target.value)} />}</Field>
                   <ActionButton
                     disabled={!supplier}
                     invalidate={KEYS}
@@ -110,21 +196,21 @@ function RfqDetail({ id }: { id: string }) {
                   </ActionButton>
                 </fieldset>
                 {r.quotations.length > 0 && (
-                  <fieldset className="space-y-2 rounded border border-line p-3">
-                    <legend className="px-1 font-medium">Award</legend>
-                    <Field label="Reason (needed when not awarding the lowest)">{(p) => <input {...p} className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
+                  <fieldset className="space-y-3 rounded-xl border border-line p-4">
+                    <legend className="px-1 text-sm font-medium">Award</legend>
+                    <Field label="Reason" hint="Needed when the award does not go to the lowest quotation">{(p) => <input {...p} className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
                     <div className="flex flex-wrap gap-2">
                       {r.quotations.map((q: any) => (
                         <ActionButton key={q.id} variant={q.lowest ? 'primary' : 'secondary'} invalidate={KEYS} run={() => api(`/api/procurement/rfqs/${id}/award`, { method: 'POST', body: { quotation_id: q.id, reason } })} onDone={setAwarded}>
-                          Award {q.supplier_code} ({money(q.total_amount, q.currency)})
+                          Award {q.supplier_code}, {money(q.total_amount, q.currency)}
                         </ActionButton>
                       ))}
                     </div>
                   </fieldset>
                 )}
-              </>
+              </div>
             )}
-            {awarded && <p role="status" className="rounded bg-slate-50 p-2">Purchase request {awarded.purchase_request.reference_no} raised for {money(awarded.purchase_request.total_amount)}{awarded.purchase_request.over_budget ? '; it exceeds the cost centre budget and needs the over-budget approval' : ''}.</p>}
+            {awarded && <p role="status" className="rounded-lg bg-raised p-3">Purchase request <Ref>{awarded.purchase_request.reference_no}</Ref> raised for {money(awarded.purchase_request.total_amount)}{awarded.purchase_request.over_budget ? '. It exceeds the cost centre budget and needs the over-budget approval' : ''}.</p>}
             {r.award?.purchase_request_id && <p><a className="text-brand-700 hover:underline" href={`/procurement/?request=${r.award.purchase_request_id}`}>Open the purchase request</a></p>}
           </div>
         )}
@@ -144,13 +230,13 @@ export default function SourcingPage() {
   const centres = useQuery({ queryKey: ['sourcing', 'centres'], queryFn: () => api<any[]>('/api/procurement/cost-centres'), enabled });
   if (active === false) return <PackInactive title="Sourcing and budgets" pack="procurement and stores" />;
   const rfqColumns: Column<any>[] = [
-    { key: 'ref', header: 'Request for quotation', value: (r) => r.reference_no, cell: (r) => <button className="font-medium text-brand-700 hover:underline" onClick={() => setOpen(r.id)}>{r.reference_no}</button> },
+    { key: 'ref', header: 'Request for quotation', value: (r) => r.reference_no, cell: (r) => <button className="font-medium text-brand-700 hover:underline" onClick={() => setOpen(r.id)}><Ref>{r.reference_no}</Ref></button> },
     { key: 'title', header: 'Title', value: (r) => r.title, cell: (r) => r.title },
-    { key: 'status', header: 'Status', value: (r) => r.status, cell: (r) => <StatusBadge status={r.status} /> },
+    { key: 'status', header: 'Status', value: (r) => r.status, cell: (r) => <StatusBadge status={r.status} tones={RFQ_TONES} /> },
     { key: 'quotes', header: 'Quotations', value: (r) => r.quotations, cell: (r) => `${r.quotations} of ${r.invited}` },
     { key: 'lowest', header: 'Lowest', value: (r) => Number(r.lowest_total ?? 0), cell: (r) => money(r.lowest_total), align: 'right' },
     { key: 'pr', header: 'Purchase request', value: (r) => r.purchase_request_reference ?? '', cell: (r) => r.purchase_request_reference ?? '—' },
-    { key: 'when', header: 'Created', value: (r) => r.created_at, cell: (r) => dateTime(r.created_at) },
+    { key: 'when', header: 'Created', value: (r) => r.created_at, cell: (r) => <span className="whitespace-nowrap">{dateTime(r.created_at)}</span> },
   ];
   const ccColumns: Column<any>[] = [
     { key: 'code', header: 'Cost centre', value: (c) => c.code, cell: (c) => <span><span className="font-medium">{c.code}</span> {c.name}</span> },
@@ -161,7 +247,7 @@ export default function SourcingPage() {
       ? [{
           key: 'set', header: 'Set budget', cell: (c: any) => (
             <span className="flex gap-1">
-              <input aria-label={`New budget for ${c.code}`} type="number" min="0" className={`${inputClass} w-28`} value={budget[c.code] ?? ''} onChange={(e) => setBudget({ ...budget, [c.code]: e.target.value })} />
+              <input aria-label={`New budget for ${c.code}`} type="number" min="0" className={`${inputClass} w-28!`} value={budget[c.code] ?? ''} onChange={(e) => setBudget({ ...budget, [c.code]: e.target.value })} />
               <ActionButton disabled={!budget[c.code]} invalidate={KEYS} run={() => api(`/api/procurement/cost-centres/${c.code}/budget`, { method: 'PUT', body: { year: new Date().getUTCFullYear(), amount: Number(budget[c.code]), currency: 'USD' } })}>Save</ActionButton>
             </span>
           ),

@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Activity, Bell, Bot, Boxes, Building, Building2, ChartColumn, ClipboardCheck, Factory, FileText, Gauge, Inbox, LayoutDashboard, LifeBuoy, LogOut, Map as MapIcon, MapPin, Menu, Network, Plug, Settings, ShoppingCart, Siren, Video, Wrench, X,
+  Activity, Bell, Bot, Boxes, Building, ChartColumn, ClipboardCheck, Factory, FileText, Gauge, Inbox, LayoutDashboard, LifeBuoy, LogOut, Map as MapIcon, MapPin, Menu, Network, Plug, Settings, ShoppingCart, Siren, Video, Wrench, X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -20,7 +20,17 @@ interface NavItem {
   icon: typeof LayoutDashboard;
   /** Roles that see this entry. Undefined: everybody. */
   roles?: string[];
+  /** Menu position from the pack manifest; it also decides the section. */
+  order?: number;
 }
+
+// Sections of the menu, by the order the packs give their entries.
+const SECTIONS: { label: string; below: number }[] = [
+  { label: 'Daily work', below: 100 },
+  { label: 'Operations', below: 300 },
+  { label: 'Industry', below: 700 },
+  { label: 'Platform', below: Infinity },
+];
 
 /** Icons the industry-pack manifests may name (checked by the manifest contract test). */
 export const ICONS: Record<string, typeof LayoutDashboard> = {
@@ -66,7 +76,9 @@ export const NAV: NavItem[] = [
 function isActive(pathname: string, href: string): boolean {
   if (href === '/') return pathname === '/';
   if (href === '/government/') return pathname.startsWith('/government') && !pathname.startsWith('/government/inbox');
-  return pathname.startsWith(href.replace(/\/$/, ''));
+  // Segment boundary: '/work/' must not light up on '/workspace/'.
+  const base = href.replace(/\/$/, '');
+  return pathname === base || pathname.startsWith(`${base}/`);
 }
 
 /** Industry workspace: narrows navigation and dashboards to one pack plus the universal core. */
@@ -74,11 +86,11 @@ function WorkspaceSelector() {
   const { info, selected, select } = useWorkspace();
   if (!info || info.workspaces.length < 3) return null;
   return (
-    <div className="border-b border-white/10 px-4 py-3">
-      <label htmlFor="workspace-select" className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-sky-200">
+    <div className="px-3 pb-2">
+      <label htmlFor="workspace-select" className="sr-only">
         Workspace
       </label>
-      <select id="workspace-select" value={selected} onChange={(e) => select(e.target.value)} className={`${inputClass} bg-white text-sm`} data-testid="workspace-select">
+      <select id="workspace-select" value={selected} onChange={(e) => select(e.target.value)} className={inputClass} data-testid="workspace-select">
         {info.workspaces.map((w) => (
           <option key={w.id} value={w.id}>
             {w.name}
@@ -103,9 +115,9 @@ function Notifications() {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="relative rounded-md p-2 text-ink-muted hover:bg-slate-100" aria-label={count.isError ? 'Notifications (unavailable)' : `Notifications, ${unread} unread`}>
-        <Bell className="h-5 w-5" aria-hidden="true" />
-        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-semibold leading-5 text-white">{unread > 99 ? '99+' : unread}</span>}
+      <button type="button" onClick={() => setOpen(true)} className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-ink-secondary transition-colors hover:bg-raised hover:text-ink" aria-label={count.isError ? 'Notifications (unavailable)' : `Notifications, ${unread} unread`}>
+        <Bell className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+        {unread > 0 && <span className="font-mono text-xs text-brand-700">{unread > 99 ? '99+' : unread}</span>}
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Notifications" footer={<Button onClick={() => setOpen(false)}>Close</Button>}>
         {list.isPending && <p className="text-sm text-ink-muted">Loading…</p>}
@@ -114,7 +126,7 @@ function Notifications() {
         <ul className="max-h-[55vh] divide-y divide-line overflow-y-auto" tabIndex={0} aria-label="Notifications">
           {list.data?.map((n) => (
             <li key={n.id} className="flex items-start gap-3 py-2.5">
-              <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read ? 'bg-slate-300' : 'bg-brand-600'}`} aria-hidden="true" />
+              <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${n.read ? 'bg-slate-300' : 'bg-brand-600'}`} aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <p className={`text-sm ${n.read ? 'text-ink-muted' : 'font-medium text-ink'}`}>{n.subject}</p>
                 <p className="text-sm text-ink-muted">{n.body}</p>
@@ -143,30 +155,52 @@ export function Shell({ children }: { children: ReactNode }) {
   const workspace = useWorkspace();
   // Navigation from the tenant's active packs, already filtered by role on the server.
   const items: NavItem[] = workspace.info
-    ? workspace.navigation.map((n) => ({ href: n.href, label: n.label, icon: ICONS[n.icon] ?? LayoutDashboard }))
+    ? workspace.navigation.map((n) => ({ href: n.href, label: n.label, icon: ICONS[n.icon] ?? LayoutDashboard, order: n.order }))
     : workspace.isError
       ? NAV.filter((i) => !i.roles || hasRole(...i.roles))
       : [];
 
   useEffect(() => setMenuOpen(false), [pathname]);
 
+  // Without pack orders (fallback menu) everything sits in one unlabelled section.
+  const grouped = SECTIONS.map((section, i) => ({
+    label: section.label,
+    items: items.filter((it) => (it.order ?? 0) < section.below && (it.order ?? 0) >= (i === 0 ? -Infinity : SECTIONS[i - 1]!.below)),
+  })).filter((g) => g.items.length > 0);
+
   const nav = (
-    <nav aria-label="Main" className="flex flex-col gap-0.5 p-3" aria-busy={!workspace.info && !workspace.isError}>
-      {items.map((item) => {
-        const active = isActive(pathname, item.href);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={active ? 'page' : undefined}
-            className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${active ? 'bg-white/15 text-white' : 'text-sky-100 hover:bg-white/10 hover:text-white'}`}
-          >
-            <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {item.label}
-          </Link>
-        );
-      })}
+    <nav aria-label="Main" className="flex flex-col px-3 pb-4" aria-busy={!workspace.info && !workspace.isError}>
+      {grouped.map((group, gi) => (
+        <div key={group.label} className={gi === 0 ? 'mt-2' : 'mt-6'}>
+          {workspace.info && <p className="mb-2 px-2.5 text-xs text-ink-muted">{group.label}</p>}
+          <ul className="flex flex-col gap-0.5">
+            {group.items.map((item) => {
+              const active = isActive(pathname, item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-150 ${active ? 'bg-surface font-medium text-ink shadow-[0_0_0_1px_var(--color-line)]' : 'text-ink-secondary hover:bg-raised hover:text-ink'}`}
+                  >
+                    <item.icon className={`h-4 w-4 shrink-0 ${active ? 'text-ink' : 'text-ink-muted'}`} strokeWidth={1.5} aria-hidden="true" />
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </nav>
+  );
+
+  const environment = getConfig().environment;
+  const envNote = environment === 'demo' ? 'Demo environment. All records are synthetic.' : `${titleCase(environment)} environment. All records are synthetic.`;
+  const wordmark = (
+    <Link href="/" className="flex h-14 shrink-0 items-center px-5 text-[17px] font-medium tracking-[0.01em] text-ink">
+      TITAN
+    </Link>
   );
 
   return (
@@ -176,30 +210,22 @@ export function Shell({ children }: { children: ReactNode }) {
       </a>
 
       {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-brand-900 lg:flex">
-        <div className="flex items-center gap-2 border-b border-white/10 px-5 py-4">
-          <Building2 className="h-6 w-6 text-sky-300" aria-hidden="true" />
-          <div>
-            <p className="text-base font-semibold leading-tight text-white">TITAN</p>
-            <p className="text-[11px] leading-tight text-sky-200">Operations platform</p>
-          </div>
-        </div>
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-line bg-canvas lg:flex">
+        {wordmark}
         <WorkspaceSelector />
         {nav}
-        <p className="mt-auto border-t border-white/10 p-4 text-[11px] leading-snug text-sky-200">
-          {titleCase(getConfig().environment)} environment. All records are synthetic demonstration data.
-        </p>
+        <p className="mt-auto px-5 py-4 text-xs leading-4 text-ink-muted">{envNote}</p>
       </aside>
 
       {/* Mobile drawer */}
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-slate-900/50" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-brand-900 shadow-xl" id="mobile-menu">
-            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-              <p className="text-base font-semibold text-white">TITAN</p>
-              <button type="button" onClick={() => setMenuOpen(false)} className="rounded-md p-2 text-sky-100 hover:bg-white/10" aria-label="Close menu">
-                <X className="h-5 w-5" aria-hidden="true" />
+          <div className="absolute inset-0 bg-slate-900/30" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+          <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-canvas shadow-[0_8px_24px_rgba(0,0,0,0.08)]" id="mobile-menu">
+            <div className="flex items-center justify-between pr-3">
+              {wordmark}
+              <button type="button" onClick={() => setMenuOpen(false)} className="rounded-lg p-2 text-ink-secondary hover:bg-raised" aria-label="Close menu">
+                <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
             <WorkspaceSelector />
@@ -209,31 +235,31 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5">
-          <button type="button" onClick={() => setMenuOpen(true)} className="rounded-md p-2 text-ink-muted hover:bg-slate-100 lg:hidden" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="mobile-menu">
-            <Menu className="h-5 w-5" aria-hidden="true" />
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-canvas/95 px-4 backdrop-blur-sm sm:px-8">
+          <button type="button" onClick={() => setMenuOpen(true)} className="rounded-lg p-2 text-ink-secondary hover:bg-raised lg:hidden" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="mobile-menu">
+            <Menu className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           </button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-ink" data-testid="tenant-name">
+            <p className="truncate text-sm font-medium text-ink" data-testid="tenant-name">
               {tenant.data?.name ?? (tenant.isError ? 'Tenant unavailable' : '…')}
             </p>
-            <p className="truncate text-xs text-ink-muted">{user.department ? `${titleCase(user.department)} department` : 'Signed in'}</p>
+            <p className="truncate text-xs text-ink-muted">{user.department ? `${titleCase(user.department.toLowerCase())} department` : 'Signed in'}</p>
           </div>
           <Notifications />
-          <div className="hidden text-right sm:block">
-            <p className="text-sm font-medium text-ink" data-testid="user-name">
+          <div className="hidden border-l border-line pl-3 text-right sm:block">
+            <p className="text-sm text-ink" data-testid="user-name">
               {user.name || user.username}
             </p>
-            <p className="text-xs text-ink-muted" data-testid="user-roles">
-              {user.roles.map(titleCase).join(', ') || 'No roles'}
+            <p className="text-xs text-ink-muted" data-testid="user-roles" title={user.roles.map(titleCase).join(', ')}>
+              {user.roles.length === 0 ? 'No roles' : `${titleCase(user.roles[0])}${user.roles.length > 1 ? ` +${user.roles.length - 1}` : ''}`}
             </p>
           </div>
           <Button variant="ghost" onClick={logout} aria-label="Sign out">
-            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <LogOut className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             <span className="hidden sm:inline">Sign out</span>
           </Button>
         </header>
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 sm:p-6">
+        <main id="main" tabIndex={-1} className="enter mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-4 py-8 sm:px-8">
           {children}
         </main>
       </div>

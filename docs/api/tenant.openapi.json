@@ -17,6 +17,112 @@
   },
   "openapi": "3.0.0",
   "paths": {
+    "/access/people": {
+      "get": {
+        "operationId": "AccessController_people",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "People of your organisation with their roles and recorded sites",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/access/people/{id}/roles": {
+      "put": {
+        "operationId": "AccessController_setRoles",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "roles": {
+                    "items": {
+                      "pattern": "^[a-z][a-z0-9_]{1,62}$",
+                      "type": "string"
+                    },
+                    "maxItems": 30,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "roles"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the roles of a person of your organisation (allow-listed roles only; takes effect at their next sign-in or token refresh)",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/access/people/{id}/sites": {
+      "put": {
+        "operationId": "AccessController_setSites",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "site_codes": {
+                    "items": {
+                      "pattern": "^[A-Z0-9][A-Z0-9_-]{1,31}$",
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "site_codes"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record the sites a person works at (recorded only; records are not yet filtered by site)",
+        "tags": [
+          "access"
+        ]
+      }
+    },
     "/departments": {
       "get": {
         "operationId": "TenantController_listDepartments",
@@ -267,6 +373,203 @@
         ],
         "tags": [
           "tenants"
+        ]
+      }
+    },
+    "/pack-drafts": {
+      "get": {
+        "operationId": "PackDraftsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "pack builder"
+        ]
+      },
+      "post": {
+        "operationId": "PackDraftsController_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "manifest": {
+                    "additionalProperties": {},
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "manifest"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save a new draft (stored even while it has problems, which are returned)",
+        "tags": [
+          "pack builder"
+        ]
+      }
+    },
+    "/pack-drafts/check": {
+      "post": {
+        "operationId": "PackDraftsController_check",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "manifest": {
+                    "additionalProperties": {},
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "manifest"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check a manifest without saving it",
+        "tags": [
+          "pack builder"
+        ]
+      }
+    },
+    "/pack-drafts/references": {
+      "get": {
+        "operationId": "PackDraftsController_references",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What a manifest may name: icons, pages, datasets, roles, capabilities and released packs",
+        "tags": [
+          "pack builder"
+        ]
+      }
+    },
+    "/pack-drafts/{id}": {
+      "get": {
+        "operationId": "PackDraftsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "pack builder"
+        ]
+      },
+      "put": {
+        "operationId": "PackDraftsController_update",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "expected_revision": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "manifest": {
+                    "additionalProperties": {},
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "manifest",
+                  "expected_revision"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save a draft (optimistic concurrency via expected_revision)",
+        "tags": [
+          "pack builder"
+        ]
+      }
+    },
+    "/pack-drafts/{id}/export": {
+      "get": {
+        "operationId": "PackDraftsController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The manifest of a valid draft and the file it would become, for review",
+        "tags": [
+          "pack builder"
         ]
       }
     },
@@ -663,7 +966,7 @@
             "bearer": []
           }
         ],
-        "summary": "Catalogue of platform roles",
+        "summary": "Catalogue of platform roles, with the ones a tenant administrator may grant",
         "tags": [
           "tenants"
         ]

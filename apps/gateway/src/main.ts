@@ -5,7 +5,7 @@ import { bootstrapService, LOGGER, PlatformModule } from '@titan/platform';
 import { DrController } from './dr.controller.js';
 import { EventStream } from './event-stream.js';
 import { PlatformController, StreamController } from './platform.controller.js';
-import { createProxy, createWebhookRelay } from './proxy.js';
+import { createPortalRelay, createProxy, createWebhookRelay } from './proxy.js';
 import { TokenBucketLimiter } from './rate-limit.js';
 import { buildUpstreams, type Upstream, UPSTREAMS } from './upstreams.js';
 
@@ -28,7 +28,7 @@ await bootstrapService({
     app.enableCors({
       origin: allowedOrigins,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['authorization', 'content-type', 'x-correlation-id', 'idempotency-key'],
+      allowedHeaders: ['authorization', 'content-type', 'x-correlation-id', 'idempotency-key', 'x-titan-invitation'],
       exposedHeaders: ['x-correlation-id', 'retry-after', 'content-disposition'],
       maxAge: 600,
     });
@@ -58,5 +58,10 @@ await bootstrapService({
     const hookLimiter = new TokenBucketLimiter(Number(process.env.WEBHOOK_RATE_LIMIT_PER_MINUTE ?? 120));
     setInterval(() => hookLimiter.sweep(), 60_000).unref();
     app.use('/hooks', createWebhookRelay({ upstream: upstreams.get('integration')!, limiter: hookLimiter, logger: app.get<Logger>(LOGGER) }));
+
+    // Supplier portal: suppliers answer a request for quotation with a personal link (see createPortalRelay).
+    const portalLimiter = new TokenBucketLimiter(Number(process.env.PORTAL_RATE_LIMIT_PER_MINUTE ?? 60));
+    setInterval(() => portalLimiter.sweep(), 60_000).unref();
+    app.use('/portal', createPortalRelay({ upstream: upstreams.get('procurement')!, limiter: portalLimiter, logger: app.get<Logger>(LOGGER) }));
   },
 });

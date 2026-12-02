@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useState } from 'react';
-import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, KeyValue, PageHeader, QueryView, StatusBadge, inputClass } from '@/components/ui';
+import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, KeyValue, PageHeader, QueryView, StatusBadge, inputClass, Ref } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dateTime, titleCase } from '@/lib/format';
@@ -47,7 +47,7 @@ function NewAssetDialog({ open, onClose, categories }: { open: boolean; onClose:
           )}
         </Field>
         {selected?.attribute_fields && (
-          <fieldset className="space-y-3 rounded-md border border-line p-3">
+          <fieldset className="space-y-3 rounded-xl border border-line p-4">
             <legend className="px-1 text-xs text-ink-muted">Attributes (schema version {selected.attribute_schema_version})</legend>
             <SchemaFields fields={selected.attribute_fields} values={attributes} onChange={setAttributes} />
           </fieldset>
@@ -91,7 +91,7 @@ function AssetDetail({ id }: { id: string }) {
                   <ul className="divide-y divide-line">
                     {rows.map((i) => (
                       <li key={i.id} className="flex items-center justify-between px-4 py-2 text-sm">
-                        <a className="text-brand-700 hover:underline" href={`/incidents/?id=${i.id}`}>{i.reference_no}: {i.title}</a>
+                        <a className="text-brand-700 hover:underline" href={`/incidents/?id=${i.id}`}><Ref>{i.reference_no}</Ref>: {i.title}</a>
                         <StatusBadge status={i.status} />
                       </li>
                     ))}
@@ -106,7 +106,7 @@ function AssetDetail({ id }: { id: string }) {
                     <ul className="divide-y divide-line">
                       {rows.map((w) => (
                         <li key={w.id} className="flex items-center justify-between px-4 py-2 text-sm">
-                          <a className="text-brand-700 hover:underline" href={`/maintenance/order/?id=${w.id}`}>{w.reference_no}: {w.title}</a>
+                          <a className="text-brand-700 hover:underline" href={`/maintenance/order/?id=${w.id}`}><Ref>{w.reference_no}</Ref>: {w.title}</a>
                           <StatusBadge status={w.status} />
                         </li>
                       ))}
@@ -167,7 +167,7 @@ function AssetList() {
               toolbar={
                 <>
                   <label className="sr-only" htmlFor="asset-pack">Industry</label>
-                  <select id="asset-pack" value={effectivePack} onChange={(e) => setPack(e.target.value)} className={`${inputClass} w-auto`}>
+                  <select id="asset-pack" value={effectivePack} onChange={(e) => setPack(e.target.value)} className={`${inputClass} w-auto!`}>
                     <option value="">Every industry</option>
                     {info?.packs.filter((p) => !p.core).map((p) => (
                       <option key={p.id} value={p.id}>{p.name}</option>

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useState } from 'react';
 import { ActionButton, money, PackInactive, usePackActive } from '@/components/module-kit';
-import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, KeyValue, PageHeader, QueryView, Stat, StatusBadge, inputClass } from '@/components/ui';
+import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, KeyValue, PageHeader, QueryView, Stat, StatusBadge, inputClass, Ref } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { ago, dateTime, titleCase } from '@/lib/format';
@@ -105,7 +105,7 @@ function StockDialog({ item, mode, onClose }: { item: any | null; mode: 'issue' 
         <Field label="Note" required={mode === 'adjust'}>{(p) => <input {...p} className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
         <InlineError error={run.error} />
         {result && (
-          <p className="rounded bg-slate-50 p-2 text-sm" role="status">
+          <p className="rounded-lg bg-raised p-2 text-sm" role="status">
             {result.sku} at {result.location}: {result.on_hand} on hand.{result.replenishment_request ? ` Replenishment request ${result.replenishment_request} raised automatically.` : ''}
           </p>
         )}
@@ -122,7 +122,7 @@ function RequestDetail({ id }: { id: string }) {
       <QueryView query={pr} what="The request">
         {(r) => (
           <div className="space-y-3 text-sm">
-            <h2 className="text-base font-semibold">{r.reference_no} · {r.title} <StatusBadge status={r.status} /></h2>
+            <h2 className="text-base font-medium"><Ref>{r.reference_no}</Ref> · {r.title} <StatusBadge status={r.status} /></h2>
             <KeyValue items={[
               ['Supplier', `${r.supplier.code} · ${r.supplier.name}`],
               ['Total', money(r.total_amount, r.currency)],
@@ -154,7 +154,7 @@ function OrderDetail({ id }: { id: string }) {
       <QueryView query={order} what="The order">
         {(o) => (
           <div className="space-y-3 text-sm">
-            <h2 className="text-base font-semibold">{o.reference_no} · {o.title} <StatusBadge status={o.status} /></h2>
+            <h2 className="text-base font-medium"><Ref>{o.reference_no}</Ref> · {o.title} <StatusBadge status={o.status} /></h2>
             <p className="text-ink-muted">Internal record: TITAN does not send orders to suppliers. {o.supplier_code} · {o.supplier_name} · deliver to {o.delivery_location} · {money(o.total_amount, o.currency)}</p>
             <table className="w-full text-left"><thead><tr><th>#</th><th>Item</th><th>Ordered</th><th>Received</th>{o.status !== 'received' && hasRole(...STORES) && <th>Receive now</th>}</tr></thead>
               <tbody>
@@ -162,7 +162,7 @@ function OrderDetail({ id }: { id: string }) {
                   <tr key={l.line_no}>
                     <td>{l.line_no}</td><td>{l.sku} · {l.name}</td><td>{l.quantity_ordered}</td><td>{l.quantity_received}</td>
                     {o.status !== 'received' && hasRole(...STORES) && (
-                      <td><input aria-label={`Receive quantity for line ${l.line_no}`} type="number" min="0" step="any" className={`${inputClass} w-24`} value={qty[l.line_no] ?? ''} onChange={(e) => setQty({ ...qty, [l.line_no]: e.target.value })} /></td>
+                      <td><input aria-label={`Receive quantity for line ${l.line_no}`} type="number" min="0" step="any" className={`${inputClass} w-24!`} value={qty[l.line_no] ?? ''} onChange={(e) => setQty({ ...qty, [l.line_no]: e.target.value })} /></td>
                     )}
                   </tr>
                 ))}
@@ -179,7 +179,7 @@ function OrderDetail({ id }: { id: string }) {
                 Record goods receipt
               </ActionButton>
             )}
-            {o.receipts.length > 0 && <ul>{o.receipts.map((r: any) => <li key={r.id}>{r.reference_no} · {dateTime(r.received_at)} · {r.received_by}{r.note ? ` · ${r.note}` : ''}</li>)}</ul>}
+            {o.receipts.length > 0 && <ul>{o.receipts.map((r: any) => <li key={r.id}><Ref>{r.reference_no}</Ref> · {dateTime(r.received_at)} · {r.received_by}{r.note ? ` · ${r.note}` : ''}</li>)}</ul>}
           </div>
         )}
       </QueryView>
@@ -204,28 +204,28 @@ function Content() {
   if (active === false) return <PackInactive title="Procurement and stores" pack="procurement and stores" />;
 
   const itemColumns: Column<any>[] = [
-    { key: 'sku', header: 'SKU', value: (i) => i.sku, cell: (i) => <span className="font-medium">{i.sku}</span> },
+    { key: 'sku', header: 'SKU', value: (i) => i.sku, cell: (i) => <span className="whitespace-nowrap font-medium">{i.sku}</span> },
     { key: 'name', header: 'Item', value: (i) => i.name, cell: (i) => i.name },
     { key: 'onhand', header: 'On hand', value: (i) => Number(i.on_hand), cell: (i) => `${i.on_hand} ${i.unit}`, align: 'right' },
-    { key: 'stores', header: 'By store', value: (i) => i.locations.map((l: any) => l.location).join(' '), cell: (i) => i.locations.map((l: any) => <span key={l.location} className="mr-2">{l.location}: {l.on_hand}{Number(i.reorder_level) > 0 && Number(l.on_hand) <= Number(i.reorder_level) ? <Badge tone="warn">low</Badge> : null}</span>) },
-    { key: 'reorder', header: 'Reorder at', value: (i) => Number(i.reorder_level), cell: (i) => (Number(i.reorder_level) > 0 ? `${i.reorder_level} → +${i.reorder_quantity}` : '—') },
+    { key: 'stores', header: 'By store', value: (i) => i.locations.map((l: any) => l.location).join(' '), cell: (i) => i.locations.map((l: any) => <div key={l.location} className="whitespace-nowrap">{l.location}: {l.on_hand}{Number(i.reorder_level) > 0 && Number(l.on_hand) <= Number(i.reorder_level) ? <span className="ml-2"><Badge tone="warn">low</Badge></span> : null}</div>) },
+    { key: 'reorder', header: 'Reorder at', value: (i) => Number(i.reorder_level), cell: (i) => (Number(i.reorder_level) > 0 ? <span className="whitespace-nowrap">{`${i.reorder_level} → +${i.reorder_quantity}`}</span> : '—') },
     { key: 'cost', header: 'Unit cost', value: (i) => Number(i.unit_cost), cell: (i) => money(i.unit_cost, i.currency), align: 'right' },
     ...(hasRole(...STORES)
       ? [{ key: 'act', header: 'Stock', cell: (i: any) => <span className="flex gap-1"><Button onClick={() => setStock({ item: i, mode: 'issue' })}>Issue</Button><Button onClick={() => setStock({ item: i, mode: 'adjust' })}>Count</Button></span> }]
       : []),
   ];
   const requestColumns: Column<any>[] = [
-    { key: 'ref', header: 'Request', value: (r) => r.reference_no, cell: (r) => <button className="font-medium text-brand-700 hover:underline" onClick={() => router.replace(`/procurement/?request=${r.id}`)}>{r.reference_no}</button> },
+    { key: 'ref', header: 'Request', value: (r) => r.reference_no, cell: (r) => <button className="font-medium text-brand-700 hover:underline" onClick={() => router.replace(`/procurement/?request=${r.id}`)}><Ref>{r.reference_no}</Ref></button> },
     { key: 'title', header: 'Title', value: (r) => r.title, cell: (r) => r.title },
     { key: 'total', header: 'Total', value: (r) => Number(r.total_amount), cell: (r) => money(r.total_amount, r.currency), align: 'right' },
     { key: 'status', header: 'Status', value: (r) => r.status, cell: (r) => <span><StatusBadge status={r.status} />{r.over_budget ? <Badge tone="danger">Over budget</Badge> : null}</span> },
     { key: 'cc', header: 'Cost centre', value: (r) => r.cost_centre_code ?? '', cell: (r) => r.cost_centre_code ?? '—' },
     { key: 'origin', header: 'Raised by', value: (r) => r.requested_by_username ?? r.origin_type, cell: (r) => r.requested_by_username ?? (r.origin_type === 'low_stock' ? <Badge tone="info">Low stock (automatic)</Badge> : '—') },
-    { key: 'po', header: 'Order', value: (r) => r.purchase_order_reference ?? '', cell: (r) => (r.purchase_order_id ? <button className="text-brand-700 hover:underline" onClick={() => router.replace(`/procurement/?order=${r.purchase_order_id}`)}>{r.purchase_order_reference}</button> : '—') },
+    { key: 'po', header: 'Order', value: (r) => r.purchase_order_reference ?? '', cell: (r) => (r.purchase_order_id ? <button className="text-brand-700 hover:underline" onClick={() => router.replace(`/procurement/?order=${r.purchase_order_id}`)}><Ref>{r.purchase_order_reference}</Ref></button> : '—') },
     { key: 'when', header: 'Submitted', value: (r) => r.submitted_at, cell: (r) => ago(r.submitted_at) },
   ];
   const orderColumns: Column<any>[] = [
-    { key: 'ref', header: 'Order', value: (o) => o.reference_no, cell: (o) => <button className="font-medium text-brand-700 hover:underline" onClick={() => router.replace(`/procurement/?order=${o.id}`)}>{o.reference_no}</button> },
+    { key: 'ref', header: 'Order', value: (o) => o.reference_no, cell: (o) => <button className="font-medium text-brand-700 hover:underline" onClick={() => router.replace(`/procurement/?order=${o.id}`)}><Ref>{o.reference_no}</Ref></button> },
     { key: 'title', header: 'Title', value: (o) => o.title, cell: (o) => o.title },
     { key: 'supplier', header: 'Supplier', value: (o) => o.supplier_code, cell: (o) => o.supplier_code },
     { key: 'status', header: 'Status', value: (o) => o.status, cell: (o) => <StatusBadge status={o.status} /> },
@@ -238,7 +238,7 @@ function Content() {
       <PageHeader
         title="Procurement and stores"
         description="Stock per store, purchase requests and their approval, purchase orders (internal records) and goods receipts. Stock at or below its reorder level raises a replenishment request automatically."
-        actions={<span className="flex gap-2"><a className="rounded-md border border-line bg-white px-3 py-1.5 text-sm shadow-sm hover:bg-slate-50" href="/procurement/sourcing/">Sourcing and budgets</a>{hasRole(...REQUESTERS) && <Button variant="primary" onClick={() => setRaising(true)}>New purchase request</Button>}</span>}
+        actions={<span className="flex gap-2"><a className="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm text-ink hover:bg-raised" href="/procurement/sourcing/">Sourcing and budgets</a>{hasRole(...REQUESTERS) && <Button variant="primary" onClick={() => setRaising(true)}>New purchase request</Button>}</span>}
       />
       <dl className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Requests awaiting approval" value={waiting?.count ?? 0} hint={waiting ? money(waiting.total) : undefined} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canPerform, hoursBetween, mayExecute, priorityFromSeverity } from './rules.js';
+import { canPerform, hoursBetween, mayExecute, occurrencesBetween, priorityFromSeverity, validChecklistTicks } from './rules.js';
 
 describe('priorityFromSeverity', () => {
   it('maps incident severity to request priority', () => {
@@ -88,5 +88,30 @@ describe('planning', () => {
     expect(laborCost(2.5, 45)).toBe(112.5);
     expect(laborCost(0.1, 33.33)).toBe(3.33);
     expect(laborCost(null, 45)).toBeNull();
+  });
+});
+
+describe('calendar occurrences', () => {
+  it('steps from the next due date by the interval, inside the window only', () => {
+    expect(occurrencesBetween('2026-05-25', 7, '2026-06-01', '2026-06-30')).toEqual(['2026-06-01', '2026-06-08', '2026-06-15', '2026-06-22', '2026-06-29']);
+    expect(occurrencesBetween('2026-06-10', 30, '2026-06-01', '2026-06-30')).toEqual(['2026-06-10']);
+    expect(occurrencesBetween('2026-07-10', 30, '2026-06-01', '2026-06-30')).toEqual([]);
+  });
+  it('never loops on a broken interval and caps the result', () => {
+    expect(occurrencesBetween('2026-06-01', 0, '2026-06-01', '2026-06-30')).toEqual([]);
+    expect(occurrencesBetween('2026-01-01', 1, '2026-01-01', '2026-12-31', 10)).toHaveLength(10);
+  });
+});
+
+describe('checklist ticks', () => {
+  it('accepts distinct positions inside the checklist', () => {
+    expect(validChecklistTicks([0, 2], 3)).toBe(true);
+    expect(validChecklistTicks([], 0)).toBe(true);
+  });
+  it('rejects duplicates, out-of-range and fractional positions', () => {
+    expect(validChecklistTicks([1, 1], 3)).toBe(false);
+    expect(validChecklistTicks([3], 3)).toBe(false);
+    expect(validChecklistTicks([-1], 3)).toBe(false);
+    expect(validChecklistTicks([0.5], 3)).toBe(false);
   });
 });

@@ -85,3 +85,11 @@ export const users = [
   ['daisy.requester', 'Daisy', 'Requester', TENANT_D, 'OPERATIONS', ['service_requester']],
   ['pat.platform', 'Pat', 'Platform', PLATFORM, null, ['platform_admin', 'dr_operator']],
 ];
+
+/**
+ * Role administration: tenant-service signs in as this client to read people and change their
+ * realm roles. It never calls TITAN APIs (no `service` role, no titan-api audience). The Keycloak
+ * roles are realm-wide; tenant-service limits every change to the caller's own tenant and to the
+ * grantable roles (ADR-0017).
+ */
+export const accessAdminClient = { clientId: 'svc-access', secretEnv: 'SVC_ACCESS_CLIENT_SECRET', realmManagementRoles: ['view-users', 'query-users', 'manage-users', 'view-realm'] };

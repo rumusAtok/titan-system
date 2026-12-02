@@ -74,6 +74,8 @@ Verified by Test D and the failover drill (see the verification report).
 | `tenant.department.created.v1` | A department is added | `department_id`, `code`, `name` |
 | `tenant.config.updated.v1` | Tenant configuration saved | `keys` |
 | `tenant.site.created.v1` | A site (plant, building, line, ...) is added | `site_id`, `code`, `kind`, `parent_id` |
+| `tenant.user.roles.changed.v1` | A tenant administrator changed the roles of a person of their organisation | `user_id`, `username`, `added`, `removed`, `changed_by` |
+| `tenant.user.site_scope.changed.v1` | The sites a person works at were recorded (not yet used to filter records) | `user_id`, `site_codes`, `changed_by` |
 | `tenant.pack.activated.v1` | A pack is activated, upgraded, reconfigured or re-synchronised | `pack_id`, `version`, `previous_version`, `reason`, `install` (templates per owning service, configuration resolved) |
 | `tenant.pack.deactivated.v1` | A pack is deactivated (nothing is deleted) | `pack_id`, `version`, `deactivated_by` |
 | `tenant.entitlements.changed.v1` | The capabilities or packs of a tenant change | `revision` (only grows), `capabilities`, `packs` |
@@ -162,6 +164,8 @@ Added in the second round (2026-11-18):
 | `procurement.stock.issued.v1` (new optional fields) | Cost of what was issued | `unit_cost`, `currency` |
 | `procurement.stock.issue_failed.v1` | Parts named on a completed work order could not be booked out | `sku`, `quantity`, `location`, `reference_id`, `reason` |
 | `procurement.rfq.awarded.v1` | A quotation was awarded and became a purchase request | `rfq_id`, `quotation_id`, `supplier_id`, `purchase_request_id`, `total_amount`, `lowest` |
+| `procurement.rfq.invitation.issued.v1` | A supplier was sent a personal supplier-portal link (the link is never in the event) | `rfq_id`, `invitation_id`, `supplier_id`, `expires_at`, `emailed` |
+| `procurement.quotation.received.v1` | A quotation was recorded by a buyer or submitted through the supplier portal | `rfq_id`, `quotation_id`, `supplier_id`, `total_amount`, `source` |
 
 The workflow subject type `document` was added (registry and migration 0003 of workflow-service);
 `purchase_request` is now owned by procurement-service. Documents and purchase requests start

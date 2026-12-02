@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Principal } from '@titan/authentication';
 import { Db, DomainError, Outbox, type Q } from '@titan/platform';
 import { z } from 'zod';
+import { PortalService } from './portal.service.js';
 import { ProcurementService } from './procurement.service.js';
 import { budgetPosition, quotationTotal } from './rules.js';
 
@@ -60,7 +61,8 @@ const RFQ = 'id, tenant_id, reference_no, title, delivery_location, cost_centre_
  *   request for quotation (items, invited suppliers) -> quotations recorded by a buyer
  *   -> award -> purchase request (normal approval, charged to the cost centre) -> order ...
  *
- * Suppliers are not contacted by TITAN: a buyer records the quotations they received.
+ * A buyer records quotations received by other means, or sends invited suppliers a personal
+ * supplier-portal link (PortalService) so they enter their own prices.
  */
 @Injectable()
 export class SourcingService {
@@ -68,6 +70,7 @@ export class SourcingService {
     @Inject(Db) private readonly db: Db,
     @Inject(Outbox) private readonly outbox: Outbox,
     @Inject(ProcurementService) private readonly procurement: ProcurementService,
+    @Inject(PortalService) private readonly portal: PortalService,
   ) {}
 
   // --- cost centres and budgets --------------------------------------------------------
@@ -183,13 +186,14 @@ export class SourcingService {
       const invited = await q.query('SELECT s.code, s.name FROM rfq_suppliers r JOIN suppliers s ON s.id = r.supplier_id WHERE r.rfq_id = $1 ORDER BY s.code', [id]);
       const quotations = await q.query<{ id: string; total_amount: number }>(
         `SELECT qt.id, s.code AS supplier_code, s.name AS supplier_name, qt.lines, qt.total_amount, qt.currency, qt.lead_time_days, qt.valid_until::text AS valid_until,
-                qt.note, qt.recorded_by, qt.recorded_at
+                qt.note, qt.recorded_by, qt.recorded_at, qt.source
            FROM quotations qt JOIN suppliers s ON s.id = qt.supplier_id WHERE qt.rfq_id = $1 ORDER BY qt.total_amount, qt.recorded_at`,
         [id],
       );
       const lowest = quotations.length ? Math.min(...quotations.map((x) => Number(x.total_amount))) : null;
       const award = await q.maybeOne('SELECT awarded_quotation_id, purchase_request_id FROM rfqs WHERE id = $1', [id]);
-      return { ...rfq, lines, invited, quotations: quotations.map((x) => ({ ...x, lowest: Number(x.total_amount) === lowest })), award };
+      const invitations = await this.portal.listFor(q, id);
+      return { ...rfq, lines, invited, invitations, quotations: quotations.map((x) => ({ ...x, lowest: Number(x.total_amount) === lowest })), award };
     });
   }
 
@@ -205,14 +209,23 @@ export class SourcingService {
       const lines = await this.lines(q, id);
       const total = quotationTotal(lines.map((l) => ({ line_no: l.line_no, quantity: Number(l.quantity) })), input.lines);
       if (!total.ok) throw DomainError.invalid(total.reason);
-      return q.one(
-        `INSERT INTO quotations (tenant_id, rfq_id, supplier_id, lines, total_amount, currency, lead_time_days, valid_until, note, recorded_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      const quotation = await q.one<{ id: string; total_amount: number; currency: string; recorded_at: Date }>(
+        `INSERT INTO quotations (tenant_id, rfq_id, supplier_id, lines, total_amount, currency, lead_time_days, valid_until, note, recorded_by, source)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'buyer')
          ON CONFLICT (rfq_id, supplier_id) DO UPDATE SET lines = EXCLUDED.lines, total_amount = EXCLUDED.total_amount, currency = EXCLUDED.currency,
-             lead_time_days = EXCLUDED.lead_time_days, valid_until = EXCLUDED.valid_until, note = EXCLUDED.note, recorded_by = EXCLUDED.recorded_by, recorded_at = now()
+             lead_time_days = EXCLUDED.lead_time_days, valid_until = EXCLUDED.valid_until, note = EXCLUDED.note, recorded_by = EXCLUDED.recorded_by,
+             recorded_at = now(), source = EXCLUDED.source
          RETURNING id, total_amount, currency, recorded_at`,
         [user.tenantId, id, supplier.id, JSON.stringify(input.lines), total.total, input.currency, input.lead_time_days, input.valid_until, input.note, user.username],
       );
+      await this.outbox.emit(q, {
+        type: 'procurement.quotation.received.v1',
+        aggregateType: 'rfq',
+        aggregateId: id,
+        tenantId: user.tenantId,
+        payload: { rfq_id: id, reference_no: rfq.reference_no, quotation_id: quotation.id, supplier_id: supplier.id, total_amount: Number(quotation.total_amount), currency: quotation.currency, source: 'buyer' },
+      });
+      return quotation;
     });
   }
 

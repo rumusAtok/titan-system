@@ -1,6 +1,7 @@
 'use client';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { usePathname } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { Shell } from '@/components/shell';
 import { ApiError } from '@/lib/api';
@@ -21,6 +22,10 @@ export function Providers({ children }: { children: ReactNode }) {
         },
       }),
   );
+  // The supplier portal is for people without a TITAN account: no sign-in, no staff navigation.
+  // Its only credential is the personal link token, checked by procurement-service.
+  const pathname = usePathname();
+  if (pathname?.startsWith('/supplier')) return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   return (
     <AuthProvider>
       <QueryClientProvider client={client}>

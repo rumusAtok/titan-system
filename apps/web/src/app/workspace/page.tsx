@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
+import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { DashboardView } from '@/components/widgets';
 import { useWorkspace } from '@/lib/workspace';
 
@@ -14,18 +14,16 @@ export default function WorkspacePage() {
       <PageHeader
         title={current && current.id !== 'all' ? current.name : 'Enterprise workspace'}
         description="Dashboards of the industry packs your organisation uses. Every figure is computed by the data pipeline from stored records."
-        actions={
-          info && (
-            <div className="flex flex-wrap gap-1" aria-label="Active industry packs">
-              {info.packs.filter((p) => !p.core).map((p) => (
-                <Badge key={p.id} tone="info">
-                  {p.name} {p.version}
-                </Badge>
-              ))}
-            </div>
-          )
-        }
       />
+      {info && (
+        <p className="-mt-4 mb-8 max-w-3xl text-xs leading-5 text-ink-muted" aria-label="Active industry packs">
+          Active packs:{' '}
+          {info.packs
+            .filter((p) => !p.core)
+            .map((p) => `${p.name} ${p.version}`)
+            .join(' · ')}
+        </p>
+      )}
       {!info && !isError && <Spinner label="Loading your workspace…" />}
       {isError && (
         <Card>

@@ -55,7 +55,7 @@ export default function WorkInboxPage() {
               toolbar={
                 <>
                   <label className="sr-only" htmlFor="work-kind">Type</label>
-                  <select id="work-kind" value={kind} onChange={(e) => setKind(e.target.value)} className={`${inputClass} w-auto`}>
+                  <select id="work-kind" value={kind} onChange={(e) => setKind(e.target.value)} className={`${inputClass} w-auto!`}>
                     <option value="">Every type</option>
                     {kinds.map((k) => (
                       <option key={k} value={k}>{titleCase(k)}</option>
@@ -64,7 +64,7 @@ export default function WorkInboxPage() {
                   {canSeeAll && (
                     <>
                       <label className="sr-only" htmlFor="work-scope">Scope</label>
-                      <select id="work-scope" value={scope} onChange={(e) => setScope(e.target.value as 'mine' | 'all')} className={`${inputClass} w-auto`}>
+                      <select id="work-scope" value={scope} onChange={(e) => setScope(e.target.value as 'mine' | 'all')} className={`${inputClass} w-auto!`}>
                         <option value="mine">For me</option>
                         <option value="all">Everyone (read only)</option>
                       </select>

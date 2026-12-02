@@ -9,7 +9,7 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // Roles and demo users live in identity-data.mjs, shared with scripts/identity-sync.mjs.
-import { roles, users } from './identity-data.mjs';
+import { accessAdminClient, roles, users } from './identity-data.mjs';
 
 const attributeMapper = (name) => ({
   name,
@@ -133,6 +133,13 @@ const realm = {
     },
     serviceClient('svc-pipeline', 'SVC_PIPELINE_CLIENT_SECRET', 'data-pipeline-service machine identity'),
     serviceClient('svc-ai', 'SVC_AI_CLIENT_SECRET', 'ai-gateway-service machine identity'),
+    // Role administration for tenant-service: Keycloak admin API only, no TITAN audience.
+    // kc-admin-api: Keycloak 26.8+ accepts admin API calls only with the admin API audience in the token.
+    {
+      ...serviceClient(accessAdminClient.clientId, accessAdminClient.secretEnv, 'tenant-service role administration (Keycloak admin API only)'),
+      protocolMappers: [],
+      defaultClientScopes: ['basic', 'roles', 'kc-admin-api'],
+    },
   ],
   users: [
     ...users.map(([username, firstName, lastName, tenant, department, realmRoles]) => ({
@@ -148,6 +155,12 @@ const realm = {
     })),
     serviceAccountUser('svc-pipeline'),
     serviceAccountUser('svc-ai'),
+    {
+      username: `service-account-${accessAdminClient.clientId}`,
+      enabled: true,
+      serviceAccountClientId: accessAdminClient.clientId,
+      clientRoles: { 'realm-management': accessAdminClient.realmManagementRoles },
+    },
   ],
   components: {
     'org.keycloak.userprofile.UserProfileProvider': [

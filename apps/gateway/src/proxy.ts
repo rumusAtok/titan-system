@@ -3,7 +3,7 @@ import { Readable } from 'node:stream';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { JwtVerifier, Principal } from '@titan/authentication';
 import { circuitState, currentContext, type Logger, propagationHeaders, upstreamRequests } from '@titan/observability';
-import { BulkheadFullError, CircuitOpenError, retry, TimeoutError } from '@titan/platform';
+import { BulkheadFullError, CancelledError, CircuitOpenError, retry, TimeoutError } from '@titan/platform';
 import type { TokenBucketLimiter } from './rate-limit.js';
 import type { Upstream } from './upstreams.js';
 
@@ -113,9 +113,13 @@ export function createProxy(deps: ProxyDeps) {
         upstream.breaker.run(async () => {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), upstream.timeoutMs);
-          // If the client goes away, stop the upstream call too.
+          // If the client goes away, stop the upstream call too. That is not the upstream's fault,
+          // so it must not count against its circuit (leaving a page mid-load used to open it).
+          let clientLeft = false;
           const onClose = () => {
-            if (!res.writableEnded) controller.abort();
+            if (res.writableEnded) return;
+            clientLeft = true;
+            controller.abort();
           };
           res.once('close', onClose);
           try {
@@ -124,6 +128,7 @@ export function createProxy(deps: ProxyDeps) {
             if (response.status === 502 || response.status === 503 || response.status === 504) throw new UpstreamUnavailable(response);
             return response;
           } catch (err) {
+            if (clientLeft) throw new CancelledError();
             if (controller.signal.aborted && !(err instanceof UpstreamUnavailable)) throw new TimeoutError(`${upstream.service} did not respond in time`);
             throw err;
           } finally {
@@ -144,7 +149,11 @@ export function createProxy(deps: ProxyDeps) {
       upstreamRequests.inc({ upstream: upstream.service, outcome: 'ok' });
     } catch (err) {
       circuitState.set({ upstream: upstream.service }, upstream.breaker.status === 'closed' ? 0 : 1);
-      if (err instanceof UpstreamUnavailable) {
+      if (err instanceof CancelledError) {
+        upstreamRequests.inc({ upstream: upstream.service, outcome: 'cancelled' });
+        res.destroy();
+        return;
+      } else if (err instanceof UpstreamUnavailable) {
         upstreamRequests.inc({ upstream: upstream.service, outcome: 'error' });
         response = err.response;
       } else if (err instanceof CircuitOpenError) {
@@ -199,7 +208,6 @@ export interface WebhookRelayDeps {
  * and timestamp of every request and decides everything else.
  */
 export function createWebhookRelay(deps: WebhookRelayDeps) {
-  const doFetch = deps.fetchImpl ?? fetch;
   return async (req: IncomingMessage & { url?: string }, res: ServerResponse): Promise<void> => {
     const match = WEBHOOK_PATH.exec((req.url ?? '').split('?')[0] ?? '');
     if (!match) return sendProblem(res, 404, 'not_found', 'not found');
@@ -207,33 +215,71 @@ export function createWebhookRelay(deps: WebhookRelayDeps) {
     const rate = deps.limiter.take(`hook:${req.socket.remoteAddress ?? 'unknown'}`);
     if (!rate.allowed) return sendProblem(res, 429, 'rate_limited', 'too many requests', { 'retry-after': String(rate.retryAfterSeconds) });
 
-    const chunks: Buffer[] = [];
-    let size = 0;
-    try {
-      for await (const chunk of req) {
-        size += (chunk as Buffer).length;
-        if (size > WEBHOOK_MAX_BYTES) return sendProblem(res, 413, 'payload_too_large', 'request body too large');
-        chunks.push(chunk as Buffer);
-      }
-    } catch {
-      return sendProblem(res, 400, 'bad_request', 'could not read request body');
+    await relayPublic(req, res, deps, `/inbound/${match[1]}`, WEBHOOK_HEADERS, WEBHOOK_MAX_BYTES, 'integration-service');
+  };
+}
+
+/**
+ * Shared by the public relays: reads a bounded body, forwards only the named headers (never
+ * `authorization`) and returns the upstream answer. Never retried: the caller owns retries.
+ */
+async function relayPublic(
+  req: IncomingMessage,
+  res: ServerResponse,
+  deps: { upstream: Upstream; logger: Logger; fetchImpl?: typeof fetch },
+  path: string,
+  forwarded: string[],
+  maxBytes: number,
+  serviceName: string,
+): Promise<void> {
+  const doFetch = deps.fetchImpl ?? fetch;
+  const method = (req.method ?? 'GET').toUpperCase();
+  const chunks: Buffer[] = [];
+  let size = 0;
+  try {
+    for await (const chunk of req) {
+      size += (chunk as Buffer).length;
+      if (size > maxBytes) return sendProblem(res, 413, 'payload_too_large', 'request body too large');
+      chunks.push(chunk as Buffer);
     }
-    const headers: Record<string, string> = { ...propagationHeaders() };
-    for (const name of WEBHOOK_HEADERS) {
-      const value = req.headers[name];
-      if (typeof value === 'string') headers[name] = value;
-    }
-    try {
-      // Never retried here: the sender owns retries, and the event id makes them safe.
-      const response = await deps.upstream.breaker.run(() =>
-        doFetch(`${deps.upstream.baseUrl}/inbound/${match[1]}`, { method: 'POST', headers, body: Buffer.concat(chunks), signal: AbortSignal.timeout(deps.upstream.timeoutMs), redirect: 'manual' }),
-      );
-      res.statusCode = response.status;
-      res.setHeader('content-type', response.headers.get('content-type') ?? 'application/json');
-      res.end(Buffer.from(await response.arrayBuffer()));
-    } catch (err) {
-      deps.logger.warn({ error: (err as Error).message }, 'webhook relay failed');
-      sendProblem(res, 503, 'upstream_unavailable', 'integration-service is temporarily unavailable', { 'retry-after': '30' });
-    }
+  } catch {
+    return sendProblem(res, 400, 'bad_request', 'could not read request body');
+  }
+  const headers: Record<string, string> = { ...propagationHeaders() };
+  for (const name of forwarded) {
+    const value = req.headers[name];
+    if (typeof value === 'string') headers[name] = value;
+  }
+  try {
+    const response = await deps.upstream.breaker.run(() =>
+      doFetch(`${deps.upstream.baseUrl}${path}`, { method, headers, body: method === 'GET' ? undefined : Buffer.concat(chunks), signal: AbortSignal.timeout(deps.upstream.timeoutMs), redirect: 'manual' }),
+    );
+    res.statusCode = response.status;
+    res.setHeader('content-type', response.headers.get('content-type') ?? 'application/json');
+    res.end(Buffer.from(await response.arrayBuffer()));
+  } catch (err) {
+    deps.logger.warn({ error: (err as Error).message, path }, 'public relay failed');
+    sendProblem(res, 503, 'upstream_unavailable', `${serviceName} is temporarily unavailable`, { 'retry-after': '30' });
+  }
+}
+
+const PORTAL_ROUTES: Record<string, string> = { 'GET /invitation': '/portal/invitation', 'POST /quotation': '/portal/quotation' };
+const PORTAL_HEADERS = ['content-type', 'x-titan-invitation'];
+const PORTAL_MAX_BYTES = 64 * 1024;
+
+/**
+ * Public relay for the supplier portal: `/portal/invitation` and `/portal/quotation` ->
+ * procurement-service. Suppliers have no TITAN account; their personal link token travels in the
+ * `x-titan-invitation` header and procurement-service checks it (hash lookup, expiry, revocation)
+ * on every request. The gateway only fixes the two routes and limits rate and size.
+ */
+export function createPortalRelay(deps: WebhookRelayDeps) {
+  return async (req: IncomingMessage & { url?: string }, res: ServerResponse): Promise<void> => {
+    const path = (req.url ?? '').split('?')[0]?.replace(/\/+$/, '') ?? '';
+    const target = PORTAL_ROUTES[`${(req.method ?? '').toUpperCase()} ${path}`];
+    if (!target) return sendProblem(res, 404, 'not_found', 'not found');
+    const rate = deps.limiter.take(`portal:${req.socket.remoteAddress ?? 'unknown'}`);
+    if (!rate.allowed) return sendProblem(res, 429, 'rate_limited', 'too many requests', { 'retry-after': String(rate.retryAfterSeconds) });
+    await relayPublic(req, res, deps, target, PORTAL_HEADERS, PORTAL_MAX_BYTES, 'procurement-service');
   };
 }

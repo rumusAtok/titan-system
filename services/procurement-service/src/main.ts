@@ -1,12 +1,13 @@
-import { Controller, Get, HttpCode, Inject, Module, Param, Post, Put } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CurrentUser, type Principal, RequireRoles } from '@titan/authentication';
+import { Controller, Get, Headers, HttpCode, Inject, Module, Param, Post, Put } from '@nestjs/common';
+import { ApiBearerAuth, ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser, type Principal, Public, RequireRoles } from '@titan/authentication';
 import { Capabilities, Roles, STAFF_ROLES } from '@titan/contracts';
 import { bootstrapService, PlatformModule, RequireCapability, uuidParam, ZBody, ZQuery } from '@titan/platform';
 import type { z } from 'zod';
 import {
   AdjustStock, BUYERS, CreateItem, CreatePurchaseRequest, CreateSupplier, IssueStock, ListRequests, ProcurementService, ReceiveGoods, REQUESTERS, STORES,
 } from './procurement.service.js';
+import { IssueInvitation, PortalQuotation, PortalService } from './portal.service.js';
 import { Award, CreateCostCentre, CreateRfq, RecordQuotation, SetBudget, SourcingService } from './sourcing.service.js';
 
 @ApiTags('procurement')
@@ -114,7 +115,10 @@ class ProcurementController {
 @RequireRoles(...STAFF_ROLES)
 @RequireCapability(Capabilities.Procurement)
 class SourcingController {
-  constructor(@Inject(SourcingService) private readonly sourcing: SourcingService) {}
+  constructor(
+    @Inject(SourcingService) private readonly sourcing: SourcingService,
+    @Inject(PortalService) private readonly portal: PortalService,
+  ) {}
 
   @Get('cost-centres')
   @ApiOperation({ summary: 'Cost centres with this year\'s budget, committed spend and what is left' })
@@ -142,7 +146,7 @@ class SourcingController {
 
   @Post('rfqs')
   @RequireRoles(...BUYERS)
-  @ApiOperation({ summary: 'Request for quotation: items, quantities and invited suppliers (nobody is contacted by TITAN)' })
+  @ApiOperation({ summary: 'Request for quotation: items, quantities and invited suppliers (suppliers are contacted only through invitations)' })
   createRfq(@CurrentUser() user: Principal, @ZBody(CreateRfq) body: z.infer<typeof CreateRfq>) {
     return this.sourcing.createRfq(user, body);
   }
@@ -174,12 +178,53 @@ class SourcingController {
   cancelRfq(@CurrentUser() user: Principal, @Param('id', uuidParam) id: string) {
     return this.sourcing.cancelRfq(user, id);
   }
+
+  @Post('rfqs/:id/invitations')
+  @RequireRoles(...BUYERS)
+  @ApiOperation({ summary: 'Send an invited supplier a personal supplier-portal link (e-mail to the local mail catcher only); the link is returned once' })
+  invite(@CurrentUser() user: Principal, @Param('id', uuidParam) id: string, @ZBody(IssueInvitation) body: z.infer<typeof IssueInvitation>) {
+    return this.portal.issue(user, id, body);
+  }
+
+  @Post('rfqs/:id/invitations/:supplierCode/revoke')
+  @HttpCode(200)
+  @RequireRoles(...BUYERS)
+  @ApiOperation({ summary: 'Withdraw the portal link of a supplier' })
+  revokeInvitation(@CurrentUser() user: Principal, @Param('id', uuidParam) id: string, @Param('supplierCode') supplierCode: string) {
+    return this.portal.revoke(user, id, supplierCode);
+  }
+}
+
+/**
+ * Supplier portal: no user token. The personal link token in `x-titan-invitation` is the only
+ * credential; PortalService resolves the tenant from it and checks expiry, revocation and the
+ * tenant's procurement capability on every request (fail closed: anything else is 404).
+ * Reached only through the gateway's public `/portal` relay, so it is left out of the API document
+ * (like the inbound webhooks), whose routes all need a bearer token.
+ */
+@ApiExcludeController()
+@Controller('portal')
+@Public()
+class PortalController {
+  constructor(@Inject(PortalService) private readonly portal: PortalService) {}
+
+  @Get('invitation')
+  @ApiOperation({ summary: 'The request for quotation behind a supplier-portal link: items and quantities, never internal prices' })
+  invitation(@Headers('x-titan-invitation') token: string | undefined) {
+    return this.portal.view(token);
+  }
+
+  @Post('quotation')
+  @ApiOperation({ summary: 'Submit or replace the quotation of the supplier the link was issued to' })
+  quotation(@Headers('x-titan-invitation') token: string | undefined, @ZBody(PortalQuotation) body: z.infer<typeof PortalQuotation>) {
+    return this.portal.submit(token, body);
+  }
 }
 
 @Module({
   imports: [PlatformModule.forRoot()],
-  controllers: [ProcurementController, SourcingController],
-  providers: [ProcurementService, SourcingService],
+  controllers: [ProcurementController, SourcingController, PortalController],
+  providers: [ProcurementService, SourcingService, PortalService],
 })
 export class AppModule {}
 

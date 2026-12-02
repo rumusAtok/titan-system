@@ -5,6 +5,52 @@ Everything in this report was executed on the development workstation: v2 on 202
 Results describe a single-host laboratory with synthetic data; they are not evidence of
 production behaviour.
 
+## Third round: redesign, supplier portal, calendar and phone view, roles, pack builder, demo environment (2026-11-30 to 12-02)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Build | `npm run build`; web and service images | pass; Next.js type-check and build pass in the web image |
+| Node unit tests | `npm run test:unit:docker` | **218 passed** (23 files). New: portal token and invitation states, calendar occurrences and checklist ticks, role-change planning, pack-draft reference checks (run against every shipped manifest), gateway portal relay, and the two circuit-breaker tests below |
+| Pack manifest contract | `tests/contract/pack-manifests.test.ts` | 67 passed |
+| Round-3 features end to end | `tests/integration/features-round3.test.ts` | **18 passed** on the development stack, run again after the gateway fix. Portal: only the organisation's buyers send links; e-mail to Mailpit and the link returned once; the supplier sees items and quantities, never internal prices; missing, malformed and unknown tokens get the same answer; quotation recorded and the buyer told; withdrawn or replaced links stop at once; the link closes on award; no invitation for a past reply date. Calendar shows real statuses and plan due dates; only the assignee ticks the checklist, only while in progress. Roles: people of the own organisation only; grant and removal reach the next sign-in; platform roles, other tenants and self-lock-out refused; sites from the own structure only. Pack builder: drafts with problems are saved but not exported; export with optimistic concurrency; released versions refused; drafts stay in the organisation and away from non-administrators |
+| Full integration + security + contract | `npm run test:integration` on the development stack | **364 tests, 363 passed, 1 failed**, 0 cancelled (254 s). The failure was the test, not the code: "parts used are booked out of stores" expected two bearings in MAIN-STORE, but three earlier runs had used the six counted there, so stores correctly refused the line. The test now counts the shelf to a known level first; `planning-sourcing.test.ts` then passed 9 of 9, twice in a row. The full suite was not run again after that one-line test change |
+| API contract | `tests/contract/contracts.test.ts` | 5 passed. OpenAPI re-exported: 14 new operations (tenant 10, maintenance 2, procurement 2). The supplier-portal routes are left out of the document like the inbound webhooks: they take a link token, not a bearer token, and are reached through the public `/portal` relay |
+| Browser tests | `./scripts/test-e2e.ps1` on the development stack | **39 passed** (full suite, 3.9 min), including the new `features.spec.ts`: portal link sent and a quotation entered in a fresh browser without a TITAN session, broken link page, calendar month and navigation, technician's phone view without sideways scrolling, role dialog with platform roles disabled, pack draft checked and saved; axe (WCAG 2 A/AA) on the portal, calendar and phone view. The first full run had 37 passed and 2 failed, both in the tests: the portal test assumed the demo story's request for quotation (it now creates its own), and the fault-injection test looked for the asset donut that the redesign replaced with a labelled list (same assertion, new locator). While re-running them, the runner's `-Grep` was found to pass the pattern unquoted to `sh`; fixed |
+| Demo environment | `npm run demo:start`, `npm run demo:seed` from empty volumes | Seeded twice; the second time after the reset described in defect 6. Second seed (2026-12-02): **223 of 223** story actions, 5255 rows and 2048 JSON documents moved onto 2026-09-03 to 2026-12-01, pipeline runs succeeded, then today's live steps. Result: 27 applications (18 approved, 2 rejected, 7 in review), 7 incidents, 4 sensors, no record with a test name. Reviewed in screenshots page by page |
+
+**Defects found in this round and fixed**
+
+1. *Keycloak admin API refused every call* (401, "Expected audience not available in the
+   token"). Keycloak 26.8 needs the `kc-admin-api` client scope on the token. Added to the realm
+   generator and to `identity-sync`; the admin client also retries once after a 401.
+2. *Demo stack labelled "Local development"*: an edit had changed the gateway's environment
+   variable instead of the web's.
+3. *Demo seed guard ineffective*: it listed the admin's own cases (`scope=mine`, none) instead of
+   all cases.
+4. *Story time line not monotonic*: one story day ended exactly when the next began. Anchors are
+   now strictly increasing.
+5. *Gateway: a caller who leaves opened the circuit for everyone.* Found because the executive
+   dashboard of the demo showed "Not reachable" after the stack had been idle overnight. When a
+   browser closed its connection, the gateway aborted the upstream call and counted it as a
+   timeout; five such departures opened the analytics circuit for 10 seconds for every user.
+   A cancelled call now counts as neither failure nor success (`CancelledError` in
+   `@titan/platform`). Unit tests for the breaker and for the proxy; on the running stack, 40
+   client aborts gave 38 `cancelled` outcomes, the circuit stayed closed and the next request
+   answered 200.
+6. *My mistake: the contract test was run against the demo stack.* It creates its own activity
+   ("Contract test fair", a `TEST-` sensor that raises a flood alert and an incident), which
+   appeared on the demo dashboard. Nobody else had used the demo since it was seeded (no writes
+   in any service log, no logins), so it was reset and seeded again. The stack tests now refuse to
+   run when the gateway reports the demo environment, and the e2e runner needs `-AllowDemo`.
+
+**Not done in this round, and why**
+
+- Site scope is recorded but no service filters records by it; the page says so.
+- `svc-access` has Keycloak's realm-wide `manage-users`. Tenant-service checks the tenant before
+  every change, but the boundary is in our code, not in Keycloak.
+- A draft pack cannot be installed from the builder; releasing stays a reviewed manifest file.
+- Supplier links are bearer credentials until they expire or are withdrawn.
+
 ## Second round: planning, sourcing, e-mail, video, twin, search, alerting, PITR, load (2026-11-18)
 
 Meridian's packs were restored to the seeded state first, at the user's request: manufacturing

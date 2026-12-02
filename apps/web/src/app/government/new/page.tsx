@@ -163,7 +163,7 @@ export default function NewApplicationPage() {
 
             <InlineError error={save.error ?? keptDraft?.error} />
             {keptDraft && (
-              <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                 Your entries were saved as a draft, but it could not be submitted.{' '}
                 <button type="button" className="font-medium underline" onClick={() => router.push(`/government/case/?id=${keptDraft.id}`)}>
                   Open the draft

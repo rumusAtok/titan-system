@@ -4,7 +4,7 @@ import { Capabilities, type EventEnvelope, type EventPayload, type FieldSpec, Pa
 import type { Logger } from '@titan/observability';
 import { Db, DomainError, Entitlements, EventConsumers, LOGGER, Outbox, type Q } from '@titan/platform';
 import { z } from 'zod';
-import { canPerform, hoursBetween, laborCost, mayExecute, type Priority, priorityFromSeverity, type WorkOrderStatus } from './rules.js';
+import { canPerform, hoursBetween, laborCost, mayExecute, type Priority, priorityFromSeverity, validChecklistTicks, type WorkOrderStatus } from './rules.js';
 
 const priority = z.enum(['low', 'normal', 'high', 'urgent']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -66,6 +66,9 @@ export const MaintenanceSettings = z.object({
 });
 
 export const CancelWorkOrder = z.object({ reason: z.string().trim().min(3).max(1000) });
+
+/** Positions (0-based) of the ticked checklist items; the whole set is sent each time. */
+export const SaveChecklist = z.object({ done: z.array(z.number().int().min(0).max(39)).max(40), expected_version: z.number().int().min(1) });
 
 /** Roles that plan work: assign, re-assign and cancel work orders. */
 export const PLANNING_ROLES: readonly string[] = [Roles.MaintenancePlanner, Roles.FacilityManager, Roles.TenantAdmin];
@@ -136,6 +139,7 @@ export interface WorkOrderRow {
   cost_currency: string | null;
   estimated_hours: number | null;
   checklist: string[];
+  checklist_done: number[];
   version: number;
   created_at: Date;
   updated_at: Date;
@@ -146,7 +150,7 @@ const REQUEST = `id, tenant_id, reference_no, request_type, pack_id, subject_typ
   asset_id, details, requested_by, requested_by_username, submitted_at, decided_at, version`;
 const WORK_ORDER = `id, tenant_id, reference_no, request_id, request_type, pack_id, title, description, priority, status, asset_id, origin_type, origin_id,
   assignee_id, assignee_username, assigned_at, started_at, completed_at, completion_summary, labor_hours, condition_after, cancelled_reason,
-  parts, parts_cost, labor_rate, labor_cost, cost_currency, estimated_hours, checklist, version, created_at, updated_at`;
+  parts, parts_cost, labor_rate, labor_cost, cost_currency, estimated_hours, checklist, checklist_done, version, created_at, updated_at`;
 
 interface NewRequest {
   type: RequestTypeRow;
@@ -570,7 +574,8 @@ export class MaintenanceService implements OnApplicationBootstrap {
       q.query(
         `SELECT w.id, w.reference_no, w.request_id, r.reference_no AS request_reference, w.request_type, w.pack_id, w.title, w.priority, w.status, w.asset_id,
                 a.code AS asset_code, a.name AS asset_name, w.origin_type, w.origin_id, w.assignee_id, w.assignee_username,
-                w.assigned_at, w.started_at, w.completed_at, w.labor_hours, w.condition_after, w.created_at
+                w.assigned_at, w.started_at, w.completed_at, w.labor_hours, w.condition_after, w.created_at,
+                cardinality(w.checklist) AS checklist_total, cardinality(w.checklist_done) AS checklist_ticked
            FROM work_orders w
            JOIN maintenance_requests r ON r.id = w.request_id
            LEFT JOIN asset_projection a ON a.asset_id = w.asset_id
@@ -659,6 +664,7 @@ export class MaintenanceService implements OnApplicationBootstrap {
         [id, input.summary, input.labor_hours, input.condition_after, JSON.stringify(parts), settings.labor_rate_per_hour, cost, settings.currency],
       );
       await this.log(q, order, 'completed', input.summary, user.username);
+      if (order.checklist.length) await this.log(q, order, 'checklist', `Checklist: ${order.checklist_done.length} of ${order.checklist.length} items ticked`, user.username);
       if (cost !== null) await this.log(q, order, 'cost', `Labour ${input.labor_hours} h at ${settings.labor_rate_per_hour} ${settings.currency}/h = ${cost} ${settings.currency}`, null);
       if (parts.length) await this.log(q, order, 'parts', `Parts used: ${parts.map((p) => `${p.quantity} x ${p.sku} from ${p.location}`).join(', ')}`, user.username);
       await this.outbox.emit(q, {
@@ -694,6 +700,21 @@ export class MaintenanceService implements OnApplicationBootstrap {
         await this.notify(q, user.tenantId, { type: 'work_order', id }, { userId: request.requested_by }, `work-order-completed:${id}`, 'maintenance.work_order_completed', `Work for ${request.reference_no} is complete`, input.summary.slice(0, 500));
       }
       return updated;
+    });
+  }
+
+  /** Saves which checklist items are ticked, while the work is in progress (assignee or planner). */
+  saveChecklist(user: Principal, id: string, input: z.infer<typeof SaveChecklist>) {
+    return this.db.tx(user.tenantId, async (q) => {
+      const order = await this.loadWorkOrder(q, id, true);
+      if (!mayExecute(user, order.assignee_id, PLANNING_ROLES)) throw DomainError.forbidden('only the assigned technician or a planner may tick this checklist');
+      if (order.status !== 'in_progress') throw DomainError.conflict('invalid_state', 'start the work order before ticking its checklist');
+      if (order.version !== input.expected_version) throw DomainError.conflict('version_conflict', 'the work order changed; reload it');
+      if (!validChecklistTicks(input.done, order.checklist.length)) throw DomainError.invalid('ticked items must be distinct positions of the checklist');
+      return q.one<{ id: string; checklist_done: number[]; version: number }>(
+        `UPDATE work_orders SET checklist_done = $2, version = version + 1, updated_at = now() WHERE id = $1 RETURNING id, checklist_done, version`,
+        [id, [...input.done].sort((a, b) => a - b)],
+      );
     });
   }
 

@@ -17,7 +17,7 @@ function SecretNotice({ secret, onClose }: { secret: { label: string; value: str
     <Dialog open={!!secret} onClose={onClose} title="Signing secret" footer={<Button variant="primary" onClick={onClose}>I have stored it</Button>}>
       <div className="space-y-2 text-sm">
         <p>Secret for <strong>{secret?.label}</strong>. It is shown only now; afterwards it can only be rotated.</p>
-        <code className="block break-all rounded bg-slate-100 p-2">{secret?.value}</code>
+        <code className="block break-all rounded-lg bg-raised p-2">{secret?.value}</code>
         {secret?.path && <p>Senders post to <code className="break-all">{getConfig().gatewayUrl}{secret.path}</code> with the headers <code>x-titan-timestamp</code>, <code>x-titan-event-id</code> and <code>x-titan-signature</code>.</p>}
       </div>
     </Dialog>
