@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useState } from 'react';
 import { ActionButton, PackInactive, usePackActive } from '@/components/module-kit';
 import { VideoPlayer } from '@/components/video-player';
-import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, KeyValue, PageHeader, QueryView, StatusBadge, inputClass } from '@/components/ui';
+import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, KeyValue, PageHeader, QueryView, StatusBadge, inputClass, Ref } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { ago, dateTime, titleCase } from '@/lib/format';
@@ -43,14 +43,14 @@ function ViewDialog({ camera, onClose }: { camera: any | null; onClose: () => vo
           ) : (
             <p>This camera's stream is not playable in the browser; open it in your video player (TITAN does not relay or record video):</p>
           )}
-          <code className="block break-all rounded bg-slate-100 p-2">{session.stream_url}</code>
+          <code className="block break-all rounded-lg bg-raised p-2">{session.stream_url}</code>
           {session.camera.privacy_masking && <Badge tone="warn">Privacy masking applies to this camera</Badge>}
         </div>
       ) : (
         <form id="view" className="space-y-3" onSubmit={(e: FormEvent) => { e.preventDefault(); start.mutate(); }}>
           <Field label="Purpose" required hint="Recorded in the viewing log, which security and audit can read.">{(p) => <input {...p} className={inputClass} value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={300} />}</Field>
           <Field label="Incident" hint="Optional.">
-            {(p) => <select {...p} className={inputClass} value={incidentId} onChange={(e) => setIncidentId(e.target.value)}><option value="">None</option>{(incidents.data ?? []).map((i) => <option key={i.incident_id} value={i.incident_id}>{i.reference_no} · {i.title}</option>)}</select>}
+            {(p) => <select {...p} className={inputClass} value={incidentId} onChange={(e) => setIncidentId(e.target.value)}><option value="">None</option>{(incidents.data ?? []).map((i) => <option key={i.incident_id} value={i.incident_id}><Ref>{i.reference_no}</Ref> · {i.title}</option>)}</select>}
           </Field>
           <InlineError error={start.error} />
         </form>
@@ -72,7 +72,7 @@ function CameraDetail({ id }: { id: string }) {
       <QueryView query={camera} what="The camera">
         {(c) => (
           <div className="space-y-4 text-sm">
-            <h2 className="text-base font-semibold">{c.code} · {c.name} <StatusBadge status={c.status} /> {c.privacy_masking && <Badge tone="warn">Privacy masking</Badge>}</h2>
+            <h2 className="text-base font-medium">{c.code} · {c.name} <StatusBadge status={c.status} /> {c.privacy_masking && <Badge tone="warn">Privacy masking</Badge>}</h2>
             <KeyValue items={[
               ['Location', c.location_note || '—'],
               ['Coordinates', c.latitude === null ? '—' : `${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)}`],
@@ -89,7 +89,7 @@ function CameraDetail({ id }: { id: string }) {
               ))}
             </div>
             <section>
-              <h3 className="mb-1 font-semibold">Recordings (held by the video management system)</h3>
+              <h3 className="mb-1 font-medium">Recordings (held by the video management system)</h3>
               {c.recordings.length === 0 ? <p className="text-ink-muted">None registered.</p> : (
                 <ul className="divide-y divide-line">{c.recordings.map((r: any) => (
                   <li key={r.id} className="flex flex-wrap items-center gap-2 py-1">
@@ -108,7 +108,7 @@ function CameraDetail({ id }: { id: string }) {
               )}
             </section>
             <section>
-              <h3 className="mb-1 font-semibold">Markers</h3>
+              <h3 className="mb-1 font-medium">Markers</h3>
               {c.markers.length === 0 ? <p className="text-ink-muted">None.</p> : (
                 <ul>{c.markers.map((m: any) => <li key={m.id}>{dateTime(m.at)} · {m.label}{m.incident_reference ? ` · ${m.incident_reference}` : ''} · {m.created_by}</li>)}</ul>
               )}
@@ -116,14 +116,14 @@ function CameraDetail({ id }: { id: string }) {
                 <div className="mt-2 flex flex-wrap items-end gap-2">
                   <Field label="Label">{(p) => <input {...p} className={inputClass} value={marker.label} onChange={(e) => setMarker({ ...marker, label: e.target.value })} />}</Field>
                   <Field label="When" hint="Empty = now">{(p) => <input {...p} type="datetime-local" className={inputClass} value={marker.at} onChange={(e) => setMarker({ ...marker, at: e.target.value })} />}</Field>
-                  <Field label="Incident">{(p) => <select {...p} className={inputClass} value={marker.incident_id} onChange={(e) => setMarker({ ...marker, incident_id: e.target.value })}><option value="">None</option>{(incidents.data ?? []).map((i) => <option key={i.incident_id} value={i.incident_id}>{i.reference_no}</option>)}</select>}</Field>
+                  <Field label="Incident">{(p) => <select {...p} className={inputClass} value={marker.incident_id} onChange={(e) => setMarker({ ...marker, incident_id: e.target.value })}><option value="">None</option>{(incidents.data ?? []).map((i) => <option key={i.incident_id} value={i.incident_id}><Ref>{i.reference_no}</Ref></option>)}</select>}</Field>
                   <Field label="Recording">{(p) => <select {...p} className={inputClass} value={marker.recording_id} onChange={(e) => setMarker({ ...marker, recording_id: e.target.value })}><option value="">None</option>{c.recordings.filter((r: any) => r.status === 'available').map((r: any) => <option key={r.id} value={r.id}>{dateTime(r.started_at)}</option>)}</select>}</Field>
                   <ActionButton disabled={marker.label.trim().length < 2} invalidate={KEYS} run={() => api(`/api/video/cameras/${id}/markers`, { method: 'POST', body: { label: marker.label, at: iso(marker.at), incident_id: marker.incident_id || null, recording_id: marker.recording_id || null } })} onDone={() => setMarker({ label: '', incident_id: '', recording_id: '', at: '' })}>Add marker</ActionButton>
                 </div>
               )}
             </section>
             <section>
-              <h3 className="mb-1 font-semibold">Recent viewing</h3>
+              <h3 className="mb-1 font-medium">Recent viewing</h3>
               {c.sessions.length === 0 ? <p className="text-ink-muted">Nobody has viewed this camera.</p> : <ul>{c.sessions.map((s: any) => <li key={s.id}>{dateTime(s.started_at)} · {s.viewer_username} · {s.purpose}</li>)}</ul>}
             </section>
           </div>

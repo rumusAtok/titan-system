@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type ReactNode, useMemo, useState } from 'react';
-import { Badge, Card, EmptyState, KeyValue, PageHeader, Spinner, StatusBadge } from '@/components/ui';
+import { Badge, Card, EmptyState, KeyValue, PageHeader, Spinner, StatusBadge, Ref } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { ago, dateTime, titleCase } from '@/lib/format';
 
@@ -18,7 +18,7 @@ async function optional<T>(path: string): Promise<T[] | null> {
 }
 
 type Health = 'critical' | 'warning' | 'attention' | 'ok' | 'inactive';
-const HEALTH_COLOUR: Record<Health, string> = { critical: '#b91c1c', warning: '#d97706', attention: '#ca8a04', ok: '#15803d', inactive: '#94a3b8' };
+const HEALTH_COLOUR: Record<Health, string> = { critical: '#c8312f', warning: '#d97706', attention: '#ca8a04', ok: '#15803d', inactive: '#a1a1a6' };
 const HEALTH_LABEL: Record<Health, string> = { critical: 'Critical incident', warning: 'Alarm or incident', attention: 'Needs attention', ok: 'Normal', inactive: 'Not in service' };
 const RANK: Health[] = ['critical', 'warning', 'attention', 'ok', 'inactive'];
 
@@ -69,7 +69,7 @@ function Schematic({ roots, health, selected, onSelect }: { roots: Node[]; healt
     <svg viewBox={`0 0 ${width} ${height}`} className="w-full" style={{ minHeight: Math.min(height, 520) }} role="group" aria-label="Asset hierarchy schematic. Each asset is also listed in the panel beside it.">
       {placed.filter((p) => p.node.asset.parent_id && pos.has(p.node.asset.parent_id)).map((p) => {
         const parent = pos.get(p.node.asset.parent_id)!;
-        return <path key={`l-${p.node.asset.id}`} d={`M ${parent.x * W + 170} ${parent.y * H + 30} C ${parent.x * W + 185} ${parent.y * H + 30}, ${p.x * W + 5} ${p.y * H + 30}, ${p.x * W + 20} ${p.y * H + 30}`} fill="none" stroke="#94a3b8" />;
+        return <path key={`l-${p.node.asset.id}`} d={`M ${parent.x * W + 170} ${parent.y * H + 30} C ${parent.x * W + 185} ${parent.y * H + 30}, ${p.x * W + 5} ${p.y * H + 30}, ${p.x * W + 20} ${p.y * H + 30}`} fill="none" stroke="#d4d4d6" />;
       })}
       {placed.map((p) => {
         const h = health(p.node.asset.id);
@@ -77,10 +77,10 @@ function Schematic({ roots, health, selected, onSelect }: { roots: Node[]; healt
         return (
           <g key={p.node.asset.id} transform={`translate(${p.x * W + 20} ${p.y * H + 12})`} onClick={() => onSelect(p.node.asset.id)} style={{ cursor: 'pointer' }}>
             <title>{`${p.node.asset.code}: ${p.node.asset.name} (${HEALTH_LABEL[h]})`}</title>
-            <rect width="150" height="36" rx="6" fill="#ffffff" stroke={isSel ? '#0f172a' : HEALTH_COLOUR[h]} strokeWidth={isSel ? 3 : 2} />
-            <circle cx="14" cy="18" r="6" fill={HEALTH_COLOUR[h]} />
-            <text x="26" y="15" fontSize="10" fontWeight="600" fill="#0f172a">{p.node.asset.code.slice(0, 18)}</text>
-            <text x="26" y="28" fontSize="9" fill="#475569">{p.node.asset.category_name?.slice(0, 22) ?? ''}</text>
+            <rect width="150" height="36" rx="8" fill="#ffffff" stroke={isSel ? '#2f5fd0' : '#e4e4e6'} strokeWidth={isSel ? 2 : 1} />
+            <circle cx="14" cy="18" r="4" fill={HEALTH_COLOUR[h]} />
+            <text x="26" y="15" fontSize="10" fontWeight="500" fill="#171717" style={{ fontFamily: 'var(--font-mono)' }}>{p.node.asset.code.slice(0, 18)}</text>
+            <text x="26" y="28" fontSize="9" fill="#6e6e73">{p.node.asset.category_name?.slice(0, 22) ?? ''}</text>
           </g>
         );
       })}
@@ -91,7 +91,7 @@ function Schematic({ roots, health, selected, onSelect }: { roots: Node[]; healt
 function Panel({ title, rows, empty, children }: { title: string; rows: unknown[] | null | undefined; empty: string; children: (rows: any[]) => ReactNode }) {
   return (
     <section className="rounded border border-line p-3">
-      <h3 className="mb-1 text-sm font-semibold">{title}</h3>
+      <h3 className="mb-1 text-sm font-medium">{title}</h3>
       {rows === undefined ? <Spinner /> : rows === null ? <p className="text-xs text-ink-muted">Not available for your organisation or role.</p> : rows.length === 0 ? <p className="text-xs text-ink-muted">{empty}</p> : children(rows as any[])}
     </section>
   );
@@ -165,8 +165,8 @@ export default function TwinPage() {
           <ul className="mt-3 grid grid-cols-1 gap-1 text-sm sm:grid-cols-2" aria-label="Assets">
             {(assets.data ?? []).map((a: any) => (
               <li key={a.id}>
-                <button className={`flex items-center gap-2 hover:underline ${selected === a.id ? 'font-semibold' : ''}`} onClick={() => setSelected(a.id)}>
-                  <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: HEALTH_COLOUR[health(a.id)] }} aria-hidden="true" />
+                <button className={`flex items-center gap-2 hover:underline ${selected === a.id ? 'font-medium' : ''}`} onClick={() => setSelected(a.id)}>
+                  <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: HEALTH_COLOUR[health(a.id)] }} aria-hidden="true" />
                   {a.code} <span className="text-ink-muted">({HEALTH_LABEL[health(a.id)]})</span>
                 </button>
               </li>
@@ -195,16 +195,16 @@ export default function TwinPage() {
                 {(rows) => <ul className="text-sm">{rows.map((a) => <li key={a.id}><Badge tone={a.severity === 'critical' ? 'danger' : 'warn'}>{titleCase(a.severity)}</Badge> {a.rule_name} · {a.status} · {ago(a.first_triggered_at)}</li>)}</ul>}
               </Panel>
               <Panel title="Incidents" rows={assetIncidents} empty="No active incidents.">
-                {(rows) => <ul className="text-sm">{rows.map((i) => <li key={i.id}><Link className="text-brand-700 hover:underline" href={`/incidents/?id=${i.id}`}>{i.reference_no}</Link> {i.title} · <StatusBadge status={i.status} /></li>)}</ul>}
+                {(rows) => <ul className="text-sm">{rows.map((i) => <li key={i.id}><Link className="text-brand-700 hover:underline" href={`/incidents/?id=${i.id}`}><Ref>{i.reference_no}</Ref></Link> {i.title} · <StatusBadge status={i.status} /></li>)}</ul>}
               </Panel>
               <Panel title="Open work" rows={assetOrders} empty="No open work orders.">
-                {(rows) => <ul className="text-sm">{rows.map((w) => <li key={w.id}><Link className="text-brand-700 hover:underline" href={`/maintenance/order/?id=${w.id}`}>{w.reference_no}</Link> {w.title} · <StatusBadge status={w.status} /></li>)}</ul>}
+                {(rows) => <ul className="text-sm">{rows.map((w) => <li key={w.id}><Link className="text-brand-700 hover:underline" href={`/maintenance/order/?id=${w.id}`}><Ref>{w.reference_no}</Ref></Link> {w.title} · <StatusBadge status={w.status} /></li>)}</ul>}
               </Panel>
               <Panel title="Preventive plans" rows={plans.data === undefined ? undefined : plans.data === null ? null : plans.data.filter((p: any) => p.asset_id === selected)} empty="No preventive plans.">
                 {(rows) => <ul className="text-sm">{rows.map((p) => <li key={p.id}>{p.code}: {p.name} · next {p.next_due_on}</li>)}</ul>}
               </Panel>
               <Panel title="Documents" rows={docs.data} empty="No documents linked.">
-                {(rows) => <ul className="text-sm">{rows.map((d) => <li key={d.id}><Link className="text-brand-700 hover:underline" href={`/documents/?id=${d.id}`}>{d.reference_no}</Link> {d.title}</li>)}</ul>}
+                {(rows) => <ul className="text-sm">{rows.map((d) => <li key={d.id}><Link className="text-brand-700 hover:underline" href={`/documents/?id=${d.id}`}><Ref>{d.reference_no}</Ref></Link> {d.title}</li>)}</ul>}
               </Panel>
               <Panel title="Cameras" rows={cameras.data === undefined ? undefined : cameras.data === null ? null : cameras.data.filter((c: any) => c.asset_id === selected)} empty="No cameras on this asset.">
                 {(rows) => <ul className="text-sm">{rows.map((c) => <li key={c.id}><Link className="text-brand-700 hover:underline" href={`/video/?id=${c.id}`}>{c.code}</Link> {c.name} · <StatusBadge status={c.status} /></li>)}</ul>}

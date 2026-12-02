@@ -74,3 +74,21 @@ export function budgetPosition(budget: number | null, committed: number, amount:
   const available = (toCents(budget) - toCents(committed)) / 100;
   return { available, over: toCents(amount) > toCents(available) };
 }
+
+/** Supplier-portal link tokens: 32 random bytes, base64url (43 characters). Only a hash is stored. */
+export const PORTAL_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+/** A portal link stays valid until the end (UTC) of the day replies are due. */
+export function invitationExpiry(respondBy: string): Date {
+  return new Date(`${respondBy}T23:59:59.999Z`);
+}
+
+export type InvitationState = 'active' | 'expired' | 'revoked' | 'closed';
+
+/** Whether a supplier may still use a portal link: not revoked, not expired, request still open. */
+export function invitationState(i: { expires_at: Date | string; revoked_at: Date | string | null }, rfqStatus: string, now: Date = new Date()): InvitationState {
+  if (i.revoked_at) return 'revoked';
+  if (rfqStatus !== 'open') return 'closed';
+  if (new Date(i.expires_at).getTime() <= now.getTime()) return 'expired';
+  return 'active';
+}

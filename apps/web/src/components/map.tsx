@@ -19,9 +19,9 @@ const COLOR: maplibregl.ExpressionSpecification = [
   ['get', 'tone'],
   'ok', '#15803d',
   'warn', '#d97706',
-  'danger', '#b91c1c',
-  'info', '#0369a1',
-  '#64748b',
+  'danger', '#c8312f',
+  'info', '#2f5fd0',
+  '#6e6e73',
 ];
 
 export function toneOf(f: MapFeature): string {
@@ -71,20 +71,20 @@ export function OperationsMap({ features, selectedId, onSelect, zones = [] }: { 
         version: 8,
         sources,
         layers: [
-          { id: 'background', type: 'background', paint: { 'background-color': '#e8edf3' } },
+          { id: 'background', type: 'background', paint: { 'background-color': '#ededee' } },
           ...baseLayers,
-          { id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': ['case', ['get', 'watch'], '#0369a1', '#64748b'], 'fill-opacity': 0.12 } },
-          { id: 'zones-line', type: 'line', source: 'zones', paint: { 'line-color': '#0369a1', 'line-width': 1.5, 'line-dasharray': [2, 1] } },
+          { id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': ['case', ['get', 'watch'], '#2f5fd0', '#6e6e73'], 'fill-opacity': 0.12 } },
+          { id: 'zones-line', type: 'line', source: 'zones', paint: { 'line-color': '#2f5fd0', 'line-width': 1.5, 'line-dasharray': [2, 1] } },
           {
             id: 'incident-halo', type: 'circle', source: 'features', filter: ['==', ['get', 'kind'], 'incident'],
-            paint: { 'circle-radius': 20, 'circle-color': '#b91c1c', 'circle-opacity': 0.22, 'circle-stroke-color': '#b91c1c', 'circle-stroke-width': 1.5 },
+            paint: { 'circle-radius': 20, 'circle-color': '#c8312f', 'circle-opacity': 0.22, 'circle-stroke-color': '#c8312f', 'circle-stroke-width': 1.5 },
           },
           {
             id: 'points', type: 'circle', source: 'features', filter: ['!=', ['get', 'kind'], 'incident'],
             paint: {
               'circle-radius': ['case', ['get', 'selected'], 11, ['==', ['get', 'kind'], 'sensor'], 7, 8],
               'circle-color': COLOR,
-              'circle-stroke-color': ['case', ['get', 'selected'], '#0f172a', '#ffffff'],
+              'circle-stroke-color': ['case', ['get', 'selected'], '#171717', '#ffffff'],
               'circle-stroke-width': ['case', ['get', 'selected'], 3, 2],
             },
           },

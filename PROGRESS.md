@@ -4,10 +4,44 @@ Single source of truth for what exists, what was verified, and what is still ope
 "Verified" means the command was actually run in this repository and passed; the evidence is in
 `docs/testing/verification-report.md`.
 
-_Last updated: 2026-11-18 (six further modules on branch `feature/v3-industry-packs`)_
+_Last updated: 2026-12-02 (third round on branch `feature/v3-industry-packs`)_
 
 **Status: locally verified development release. Not production-ready, not deployed to any
 cluster, not highly available, all data synthetic.**
+
+## Third round (2026-11-30 to 12-02): redesign, four features, demo environment
+
+Same branch, **not committed**. Evidence: `docs/testing/verification-report.md` (third-round
+section). Design: ADR-0017 (portal, roles, pack drafts), ADR-0018 (redesign), ADR-0019 (demo).
+
+| Feature | State |
+| --- | --- |
+| Redesign "operations desk, light" on the unslop tokens (graphite ramp, one accent, weights 400/500, dot-and-word status, IBM Plex), every page | Done; reviewed page by page in screenshots at desktop and phone width |
+| Supplier portal: a personal link per invited supplier (only the token's SHA-256 is stored), e-mailed to Mailpit only, public `/portal` relay (two routes, rate and size limits), quotation goes straight onto the request, buyer notified, link can be withdrawn | Done, integration- and browser-tested |
+| Maintenance calendar (month grid; agenda on a phone) and "My work" for technicians on a phone; checklist ticks saved on the work order | Done, tested |
+| People and roles: a tenant admin grants and withdraws roles through Keycloak's admin API with an audited service identity (`svc-access`); platform roles cannot be granted; site scope recorded | Roles done and tested. **Site scope is recorded, not enforced** |
+| Pack builder: drafts checked against what exists (icons, pages, datasets), saved with optimistic concurrency, exported as a manifest | Done, tested. **A draft cannot be installed**; releasing stays a reviewed manifest file (rule 12) |
+| Demo environment: compose project `titan-demo`, its own volumes, a 90-day story written through the API and moved onto its days (`npm run demo:start`, `demo:seed`, `demo:dev`) | Done; seeded from empty volumes and reviewed |
+| Gateway: a caller who leaves mid-request no longer counts against the service's circuit breaker | Fixed and tested (found while reviewing the demo, below) |
+| Test guard: the stack tests refuse to run against the demo environment | Done; checked against both stacks |
+
+| Results (development stack unless stated) | |
+| --- | --- |
+| Unit | 218 passed (23 files) |
+| Pack manifest contract | 67 passed |
+| Integration + security + contract (full) | 364 tests, 363 passed; the 1 failure was test data used up by earlier runs, fixed in the test and its file re-run 9/9 twice |
+| Round-3 features | 18 passed |
+| Browser | 39 passed (full suite) |
+| OpenAPI | re-exported, 14 new operations; API contract test passes |
+
+Still open from this round:
+- Site scope is not enforced by any service; it is shown as "recorded" on the page.
+- `svc-access` holds Keycloak's realm-wide `manage-users` (a `shortcut:`). The service checks the
+  `tenant_id` attribute before every change, but Keycloak itself would let that client change
+  users of other tenants. A per-tenant realm or fine-grained admin permissions would close it.
+- A supplier link is a bearer credential: whoever has the link can quote until it expires or is
+  withdrawn.
+- The demo's audit trail keeps the real times of the seed (it is immutable by design).
 
 ## Second round (2026-11-18): the remaining buildable features
 

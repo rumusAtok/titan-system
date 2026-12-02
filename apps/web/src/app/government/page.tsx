@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Card, type Column, DataTable, PageHeader, QueryView, StatusBadge, inputClass } from '@/components/ui';
+import { Card, type Column, DataTable, PageHeader, QueryView, Ref, StatusBadge, inputClass } from '@/components/ui';
 import { api } from '@/lib/api';
 import { REVIEWER_ROLES, useAuth } from '@/lib/auth';
 import { dateTime, titleCase } from '@/lib/format';
@@ -26,7 +26,7 @@ export default function ApplicationsPage() {
   });
 
   const columns: Column<any>[] = [
-    { key: 'reference', header: 'Reference', value: (c) => c.reference_no, cell: (c) => c.reference_no },
+    { key: 'reference', header: 'Reference', value: (c) => c.reference_no, cell: (c) => <Ref>{c.reference_no}</Ref> },
     { key: 'title', header: 'Title', value: (c) => c.title, cell: (c) => c.title },
     { key: 'form', header: 'Form', value: (c) => c.form_key, cell: (c) => titleCase(c.form_key) },
     { key: 'status', header: 'Status', value: (c) => c.status, cell: (c) => <StatusBadge status={c.status} /> },
@@ -43,7 +43,7 @@ export default function ApplicationsPage() {
         title="Applications"
         description={canSeeAll ? 'Applications submitted to your organisation.' : 'Your applications and their progress.'}
         actions={
-          <Link href="/government/new/" className="inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-brand-700">
+          <Link href="/government/new/" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 text-sm font-medium text-white transition-colors hover:bg-brand-700">
             <Plus className="h-4 w-4" aria-hidden="true" /> New application
           </Link>
         }
@@ -64,7 +64,7 @@ export default function ApplicationsPage() {
                   <label className="sr-only" htmlFor="status-filter">
                     Status
                   </label>
-                  <select id="status-filter" value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} w-auto`}>
+                  <select id="status-filter" value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} w-auto!`}>
                     <option value="">All statuses</option>
                     {STATUSES.map((s) => (
                       <option key={s} value={s}>
@@ -77,7 +77,7 @@ export default function ApplicationsPage() {
                       <label className="sr-only" htmlFor="scope-filter">
                         Scope
                       </label>
-                      <select id="scope-filter" value={scope} onChange={(e) => setScope(e.target.value as 'mine' | 'all')} className={`${inputClass} w-auto`}>
+                      <select id="scope-filter" value={scope} onChange={(e) => setScope(e.target.value as 'mine' | 'all')} className={`${inputClass} w-auto!`}>
                         <option value="all">All applicants</option>
                         <option value="mine">Submitted by me</option>
                       </select>

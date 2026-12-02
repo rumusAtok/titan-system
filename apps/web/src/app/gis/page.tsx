@@ -65,7 +65,7 @@ export default function GisPage() {
                 </label>
               ))}
               <label htmlFor="map-status" className="sr-only">Status</label>
-              <select id="map-status" value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} w-auto`}>
+              <select id="map-status" value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} w-auto!`}>
                 <option value="">Any status</option>
                 {statuses.map((s) => (
                   <option key={s} value={s}>{titleCase(s)}</option>
@@ -95,7 +95,7 @@ export default function GisPage() {
             ) : (
               <div className="space-y-3" data-testid="location-detail">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-semibold text-ink">{selected.name}</h3>
+                  <h3 className="text-sm font-medium text-ink">{selected.name}</h3>
                   <StatusBadge status={selected.status} />
                 </div>
                 {selected.kind === 'asset' && (
@@ -104,7 +104,7 @@ export default function GisPage() {
                 {selected.kind === 'sensor' && (
                   <>
                     <KeyValue items={[['Serial number', selected.record.serial_no], ['Last seen', ago(selected.record.last_seen_at)], ['Reporting interval', `${selected.record.expected_interval_seconds} s`], ['Type', titleCase(selected.record.device_type)]]} />
-                    <div className="flex items-center gap-2"><h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Latest readings</h4><SimulatedTag /></div>
+                    <div className="flex items-center gap-2"><h4 className="text-xs font-medium text-ink-muted">Latest readings</h4><SimulatedTag /></div>
                     {readings.length === 0 ? <p className="text-sm text-ink-muted">No readings.</p> : (
                       <ul className="text-sm">
                         {readings.map((r) => (

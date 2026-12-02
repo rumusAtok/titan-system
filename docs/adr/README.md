@@ -18,6 +18,11 @@ Each record states the context, the decision and its consequences. Status is *ac
 | [0012](#adr-0012-capability-entitlements-enforced-by-every-service-from-a-local-projection) | Capability entitlements enforced by every service from a local projection |
 | [0013](#adr-0013-a-controlled-registry-of-workflow-subject-types) | A controlled registry of workflow subject types |
 | [0014](#adr-0014-one-maintenance-service-shared-by-industries) | One maintenance service shared by industries |
+| [0015](#adr-0015-six-further-modules-as-minimum-slices-with-conservative-external-boundaries) | Six further modules as minimum slices, with conservative external boundaries |
+| [0016](#adr-0016-second-round-features-run-against-local-stand-ins-for-outside-systems) | Second-round features run against local stand-ins for outside systems |
+| [0017](#adr-0017-supplier-portal-role-administration-and-pack-drafts) | Supplier portal, role administration and pack drafts |
+| [0018](#adr-0018-interface-redesign-with-the-unslop-method) | Interface redesign with the unslop method |
+| [0019](#adr-0019-a-separate-demo-environment-with-a-time-lapse-story) | A separate demo environment with a time-lapse story |
 
 ---
 
@@ -320,3 +325,97 @@ explicit decision: a relay host for the mail adapter, VMS-issued stream URLs, re
 Alertmanager and `CLAMAV_HOST`.
 
 The plain-text PDF has no fonts beyond Latin-1. Characters outside it print as `?`.
+
+## ADR-0017: Supplier portal, role administration and pack drafts
+
+**Context.** Three gaps remained for a client demonstration: suppliers could not answer a request
+for quotation themselves, tenant administrators had to use the Keycloak console to change roles,
+and a new industry pack could only be written by hand as JSON.
+
+**Decision.**
+- **Supplier portal.** A buyer sends an invited supplier a personal link. The token is 32 random
+  bytes; only its SHA-256 hash is stored; it expires at the end of the reply day, a new link
+  replaces the old one and the buyer can withdraw it. The token is the only credential: a narrowly
+  scoped `SECURITY DEFINER` lookup turns its hash into the invitation and tenant (ids only), and
+  everything else runs in that tenant's transaction (rules 3 and 4). The gateway exposes exactly
+  two routes (`GET /portal/invitation`, `POST /portal/quotation`), rate-limited per address and
+  size-limited, forwarding only the invitation header. The supplier sees quantities and
+  descriptions, never internal prices or other suppliers. Anything unknown, malformed, withdrawn or
+  of a tenant without procurement answers 404. The e-mail goes to the local mail catcher only
+  (rule 15); the SMTP code moved from notification-service to `@titan/platform` so the link never
+  passes through an event, the audit trail or the data lake.
+- **Role administration.** tenant-service changes realm roles through the Keycloak admin API as
+  the `svc-access` service account (an explicit, audited service identity, rule 16). The account
+  holds Keycloak's `view-users`, `query-users`, `manage-users` and `view-realm`; Keycloak 26.8
+  also requires the `kc-admin-api` client scope (admin API audience) on its tokens. tenant-service
+  limits every change: people of the caller's tenant only (others answer 404), an allow-list of
+  grantable roles (never `platform_admin`, `dr_operator` or `service`), no change to credentials,
+  and an administrator cannot remove their own administrator role. Each change emits
+  `tenant.user.roles.changed.v1` in the same transaction. Sites a person works at are recorded,
+  not enforced; the screen says so.
+- **Pack drafts.** The pack builder stores drafts in tenant-service and checks every save against
+  the manifest schema and against what exists (icons, pages, datasets, roles). The lists of what
+  exists live in one module that the manifest contract test also reads. A draft is never
+  installed: a valid draft is exported as JSON, reviewed, and added as a new version file; a
+  released version is never reused.
+- **Maintenance calendar and checklist.** The calendar shows opened work and rounds with their
+  real status, and future plan dates marked as planned. Checklist ticks are saved per work order
+  (assignee or planner, while in progress, optimistic concurrency) and their count is written to
+  the work order history on completion.
+
+**Consequences.** `manage-users` is realm-wide, so a defect in tenant-service could reach another
+tenant's people. Mitigations are in code and covered by tests (tenant check on every person,
+allow-list, 404 for others). The upgrade path is Keycloak's fine-grained admin permissions scoped
+to a group per tenant. Role changes take effect at the person's next token refresh (at most 15
+minutes). Site scope does not yet filter records. Supplier links are bearer credentials: anyone
+holding the link can quote for that supplier until it expires or is withdrawn.
+
+## ADR-0018: Interface redesign with the unslop method
+
+**Context.** The interface had grown screen by screen: uppercase tracked labels, pills, several
+accent colours, heavy borders. A client demonstration needed one calm, consistent look.
+
+**Decision.** The redesign follows the *unslop* method by Damir Sokolovsky (@heydamir), licensed
+CC BY 4.0: an audit, a five-line direction ("operations desk, light"), then passes over spacing,
+colour, icons, copy, type, layout, details, visuals and motion. Tokens live in `globals.css`:
+- a 4 px grid;
+- one graphite neutral ramp and one accent (`#2f5fd0`);
+- three text roles;
+- nested radii: 8 to 10 px for controls, 12 to 16 px for cards, up to 20 px for dialogs;
+- IBM Plex Sans and Plex Mono at weights 400 and 500, self-hosted at build time;
+- one easing curve and one entrance animation.
+
+Status is a dot and a word, not a pill. Charts use the accent for the series that matters and
+neutral steps for the rest. References (IDs, SKUs, codes) are set in mono. The engineering
+discipline follows *ponytail* (Dietrich Gebert): smallest complete change, reuse before adding,
+shortcuts named with their limit.
+
+**Consequences.** No component interface changed. Pages keep working during the transition
+because colour and shape come from shared components and tokens. Contrast was checked with axe in
+the browser tests. Credit for the method stays with this record.
+
+## ADR-0019: A separate demo environment with a time-lapse story
+
+**Context.** Integration tests leave test records (`TEST-…` sensors, probe titles) in the
+development data, which is wrong for a client demonstration. The development data and tests must
+stay as they are.
+
+**Decision.** The demo is a second compose project (`titan-demo`) with its own volumes, network,
+databases and Keycloak database, started with `node scripts/demo/demo.mjs start`. One stack runs
+at a time on the same ports, and switching never deletes data. The story seed creates about 90
+days of activity through the public API only, so every record passes the normal roles, workflows
+and events. Before and after each story day it records an anchor (real time, story day). A
+re-timing step then moves every timestamp of the seed window onto its story day with one monotonic
+piecewise-linear function, so the order of all records is unchanged. Deadlines keep their length
+relative to the record's creation. The analytics pipeline is paused during the story and then
+reads it in one run.
+
+**Consequences.**
+- The re-timing writes to the demo databases as the database superuser. It is guarded: it runs
+  only from the demo driver, only when the development stack is stopped, and never against the
+  audit trail. The audit trail is immutable and keeps the true creation times, which shows that
+  the demo history was generated.
+- Telemetry readings keep their real times, so the live charts show the simulator.
+- The environment is labelled "Demo environment. All records are synthetic." in the interface.
+- None of this is a migration of real data and none of it is used outside the demo stack.
+

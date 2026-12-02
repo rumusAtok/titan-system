@@ -154,8 +154,10 @@ lifecycle tests). All synthetic.
 
 ## Not implemented
 
-- Uploading or authoring packs: the catalogue is the manifests shipped with tenant-service.
-- Per-site permissions, and roles created by a pack in Keycloak (packs describe roles only).
-- Inspection scheduling; supplier-facing procurement; report scheduling without a person (see ADR-0015).
+- Installing a pack from the pack builder: drafts are checked and exported for review (ADR-0017);
+  the catalogue is still only the manifests shipped with tenant-service.
+- Per-site permissions: the sites a person works at are recorded, not enforced. Roles created by a
+  pack in Keycloak (packs describe roles only).
+- Report scheduling without a person (see ADR-0015).
 - Removing what a deactivated pack installed (deliberately: nothing is deleted).
 - Pack dependencies other than on `platform-core` are supported by the code but not used.

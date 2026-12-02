@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo } from 'react';
 import { Chart } from '@/components/chart';
-import { Badge, Card, ErrorState, PageHeader, QueryView, SimulatedTag, Spinner, Stat, StatusBadge } from '@/components/ui';
+import { Card, ErrorState, PageHeader, QueryView, SimulatedTag, Spinner, Stat, StatusBadge } from '@/components/ui';
+import { ShareList } from '@/components/share-list';
 import { api } from '@/lib/api';
 import { STAFF_ROLES, useAuth } from '@/lib/auth';
 import { ago, dateTime, duration, number, titleCase } from '@/lib/format';
@@ -64,8 +65,8 @@ export default function DashboardPage() {
       xAxis: { type: 'category', data: order.map(titleCase) },
       yAxis: { type: 'value', minInterval: 1 },
       series: [
-        { name: 'Active', type: 'bar', data: order.map((s) => count(active, s)), itemStyle: { color: '#b91c1c' } },
-        { name: 'All time', type: 'bar', data: order.map((s) => count(all, s)), itemStyle: { color: '#94a3b8' } },
+        { name: 'Active', type: 'bar', barMaxWidth: 20, data: order.map((s) => count(active, s)), itemStyle: { color: '#2f5fd0', borderRadius: [3, 3, 0, 0] } },
+        { name: 'All time', type: 'bar', barMaxWidth: 20, data: order.map((s) => count(all, s)), itemStyle: { color: '#d4d4d6', borderRadius: [3, 3, 0, 0] } },
       ],
     };
   }, [incidents.data]);
@@ -79,20 +80,12 @@ export default function DashboardPage() {
       xAxis: { type: 'value', minInterval: 1 },
       yAxis: { type: 'category', data: rows.map((r) => titleCase(r.role)) },
       series: [
-        { name: 'Pending', type: 'bar', stack: 'a', data: rows.map((r) => r.pending - r.overdue), itemStyle: { color: '#0369a1' } },
-        { name: 'Overdue', type: 'bar', stack: 'a', data: rows.map((r) => r.overdue), itemStyle: { color: '#b45309' } },
+        { name: 'Within deadline', type: 'bar', stack: 'a', barMaxWidth: 14, data: rows.map((r) => r.pending - r.overdue), itemStyle: { color: '#c8c8cc' } },
+        { name: 'Past deadline', type: 'bar', stack: 'a', barMaxWidth: 14, data: rows.map((r) => r.overdue), itemStyle: { color: '#b45309' } },
       ],
     };
   }, [workflow.data]);
 
-  const assetOption = useMemo(() => {
-    const rows: any[] = assets.data?.by_status ?? [];
-    return {
-      tooltip: { trigger: 'item' },
-      legend: { bottom: 0 },
-      series: [{ type: 'pie', radius: ['45%', '70%'], center: ['50%', '44%'], label: { formatter: '{b}: {c}' }, data: rows.map((r) => ({ name: titleCase(r.status), value: r.count })) }],
-    };
-  }, [assets.data]);
 
   if (!isStaff) return <Spinner label="Opening your workspace…" />;
 
@@ -101,8 +94,8 @@ export default function DashboardPage() {
     <>
       <PageHeader
         title="Executive dashboard"
-        description="Indicators are calculated by the data pipeline from stored records. Live panels read the owning services directly."
-        actions={s?.freshness?.computed_at ? <Badge tone="info">KPIs computed {ago(s.freshness.computed_at)}</Badge> : undefined}
+        description="Approvals, incidents, sensors and assets across the council, from stored records and live services"
+        actions={s?.freshness?.computed_at ? <span className="text-xs text-ink-muted">Figures computed {ago(s.freshness.computed_at)}</span> : undefined}
       />
 
       <section aria-label="Key performance indicators" className="mb-6">
@@ -119,7 +112,7 @@ export default function DashboardPage() {
         )}
         {s && s.freshness?.status === 'loaded' && (
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5" data-testid="kpi-cards">
-            <Stat label="Approvals completed" value={number(s.approvals.completed)} hint={`${s.approvals.approved} approved · ${s.approvals.rejected} rejected`} tone="info" />
+            <Stat label="Approvals completed" value={number(s.approvals.completed)} hint={`${s.approvals.approved} approved · ${s.approvals.rejected} rejected`} />
             <Stat label="Average turnaround" value={duration(s.approvals.avg_turnaround_hours)} hint="Submission to final decision" />
             <Stat label="Pending case tasks" value={number(s.workflow_tasks.pending)} hint={`${s.workflow_tasks.overdue} past their SLA`} tone={s.workflow_tasks.overdue > 0 ? 'warn' : 'ok'} />
             <Stat label="Active incidents" value={number(s.incidents.open + s.incidents.acknowledged)} hint={`${s.incidents.active_critical} critical · ${s.incidents.open} unacknowledged`} tone={s.incidents.open > 0 ? 'danger' : 'ok'} />
@@ -140,20 +133,20 @@ export default function DashboardPage() {
           </QueryView>
         </Card>
 
-        <Card title="Incidents by severity" description="Live from incident-service">
+        <Card title="Incidents by severity" description="Active against all time · live">
           <QueryView query={incidents} what="The incident summary">
             {(d: any) => (
               <>
                 <Chart option={severityOption} label="Bar chart of incidents by severity, active and all time" height={220} />
                 <p className="mt-2 text-xs text-ink-muted">
-                  Average time to acknowledge: {d.response.avg_seconds_to_acknowledge === null ? '—' : `${number(d.response.avg_seconds_to_acknowledge)} s`} ({d.response.acknowledged} acknowledged)
+                  Average time to acknowledge: {d.response.avg_seconds_to_acknowledge === null ? '—' : duration(d.response.avg_seconds_to_acknowledge / 3600)} ({d.response.acknowledged} acknowledged)
                 </p>
               </>
             )}
           </QueryView>
         </Card>
 
-        <Card title="Workflow tasks waiting" description="Pending tasks by reviewing role, live from workflow-service">
+        <Card title="Work waiting" description="Open tasks by role · live">
           <QueryView query={workflow} what="Workflow statistics" isEmpty={(d: any) => d.pending_by_role.length === 0} empty={<p className="p-4 text-sm text-ink-muted">No tasks are waiting.</p>}>
             {() => <Chart option={pendingOption} label="Stacked bar chart of pending and overdue workflow tasks by role" height={240} />}
           </QueryView>
@@ -165,23 +158,24 @@ export default function DashboardPage() {
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
                 <table className="min-w-full divide-y divide-line text-sm">
                   <caption className="sr-only">Approval turnaround by form and outcome</caption>
-                  <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-ink-muted">
+                  <thead className="text-left text-xs text-ink-muted">
                     <tr>
-                      <th scope="col" className="px-4 py-2">Form</th>
-                      <th scope="col" className="px-4 py-2">Outcome</th>
-                      <th scope="col" className="px-4 py-2 text-right">Cases</th>
-                      <th scope="col" className="px-4 py-2 text-right">Average</th>
-                      <th scope="col" className="px-4 py-2 text-right">90th pct</th>
+                      <th scope="col" className="px-4 py-2">Form and outcome</th>
+                      <th scope="col" className="px-3 py-2 text-right">Cases</th>
+                      <th scope="col" className="px-3 py-2 text-right">Average</th>
+                      <th scope="col" className="whitespace-nowrap py-2 pl-3 pr-4 text-right">90th pct</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
                     {d.rows.map((r: any) => (
                       <tr key={`${r.form_key}-${r.outcome}`}>
-                        <td className="px-4 py-2">{titleCase(r.form_key)}</td>
-                        <td className="px-4 py-2"><StatusBadge status={r.outcome} /></td>
-                        <td className="px-4 py-2 text-right tabular-nums">{r.cases}</td>
-                        <td className="px-4 py-2 text-right tabular-nums">{duration(r.avg_hours)}</td>
-                        <td className="px-4 py-2 text-right tabular-nums">{duration(r.p90_hours)}</td>
+                        <td className="px-4 py-2">
+                          <div>{titleCase(r.form_key)}</div>
+                          <StatusBadge status={r.outcome} />
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">{r.cases}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{duration(r.avg_hours)}</td>
+                        <td className="whitespace-nowrap py-2 pl-3 pr-4 text-right tabular-nums">{duration(r.p90_hours)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -191,11 +185,11 @@ export default function DashboardPage() {
           </QueryView>
         </Card>
 
-        <Card title="Assets" description="Lifecycle status, live from asset-service">
+        <Card title="Assets" description="By lifecycle status · live">
           <QueryView query={assets} what="The asset summary">
             {(d: any) => (
               <>
-                <Chart option={assetOption} label="Donut chart of assets by lifecycle status" height={220} />
+                <ShareList rows={(d.by_status as any[]).map((r) => ({ label: titleCase(r.status), value: r.count }))} label="Assets by lifecycle status" />
                 <p className="mt-2 text-xs text-ink-muted">
                   {d.maintenance.overdue} with overdue maintenance · {d.maintenance.due_within_30_days} due within 30 days · {d.maintenance.unscheduled} unscheduled
                 </p>

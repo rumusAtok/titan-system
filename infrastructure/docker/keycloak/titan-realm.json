@@ -283,6 +283,25 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "svc-access",
+      "name": "svc-access",
+      "description": "tenant-service role administration (Keycloak admin API only)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SVC_ACCESS_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [],
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "kc-admin-api"
+      ]
     }
   ],
   "users": [
@@ -1400,6 +1419,19 @@
       "realmRoles": [
         "service"
       ]
+    },
+    {
+      "username": "service-account-svc-access",
+      "enabled": true,
+      "serviceAccountClientId": "svc-access",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "query-users",
+          "manage-users",
+          "view-realm"
+        ]
+      }
     }
   ],
   "components": {

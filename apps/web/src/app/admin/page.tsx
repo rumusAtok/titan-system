@@ -73,7 +73,7 @@ function Organisation() {
           {(rows) => (
             <table className="min-w-full divide-y divide-line text-sm">
               <caption className="sr-only">Departments</caption>
-              <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-ink-muted">
+              <thead className="text-left text-xs text-ink-muted">
                 <tr><th scope="col" className="px-4 py-2">Code</th><th scope="col" className="px-4 py-2">Name</th><th scope="col" className="px-4 py-2 text-right">Members</th></tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -86,8 +86,8 @@ function Organisation() {
         </QueryView>
         {admin && (
           <form onSubmit={(e) => { e.preventDefault(); addDepartment.mutate(); }} className="flex flex-wrap items-end gap-3 border-t border-line p-4">
-            <Field label="Code">{(props) => <input {...props} value={code} onChange={(e) => setCode(e.target.value)} pattern="[A-Za-z0-9_]{2,32}" required className={`${inputClass} w-36 uppercase`} />}</Field>
-            <Field label="Name">{(props) => <input {...props} value={name} onChange={(e) => setName(e.target.value)} minLength={2} required className={`${inputClass} w-64`} />}</Field>
+            <Field label="Code">{(props) => <input {...props} value={code} onChange={(e) => setCode(e.target.value)} pattern="[A-Za-z0-9_]{2,32}" required className={`${inputClass} w-36! uppercase`} />}</Field>
+            <Field label="Name">{(props) => <input {...props} value={name} onChange={(e) => setName(e.target.value)} minLength={2} required className={`${inputClass} w-64!`} />}</Field>
             <Button type="submit" disabled={addDepartment.isPending}>Add department</Button>
             <div className="w-full"><InlineError error={addDepartment.error} /></div>
           </form>
@@ -103,14 +103,14 @@ function RolesAndMembers() {
   const delegations = useQuery({ queryKey: ['workflow', 'delegations'], queryFn: () => api<any[]>('/api/workflow/delegations'), retry: false });
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-      <Card title="Role catalogue" description="Roles are assigned in the identity provider (Keycloak); every service enforces them." padded={false}>
+      <Card title="Role catalogue" description="Every service enforces these roles on each request." actions={<a className="text-sm text-brand-700 hover:underline" href="/admin/people/">People and roles</a>} padded={false}>
         <QueryView query={roles} what="The role catalogue">
           {(rows) => (
             <ul className="divide-y divide-line">
               {rows.map((r) => (
                 <li key={r.role} className="flex items-start justify-between gap-3 px-4 py-2">
                   <div><p className="text-sm font-medium text-ink">{titleCase(r.role)}</p><p className="text-xs text-ink-muted">{r.description}</p></div>
-                  <Badge tone={r.scope === 'platform' ? 'warn' : 'neutral'}>{titleCase(r.scope)}</Badge>
+                  <span className="shrink-0 text-xs text-ink-muted">{r.grantable ? r.area : 'Platform operator only'}</span>
                 </li>
               ))}
             </ul>
@@ -168,8 +168,8 @@ function Workflows() {
               <Card key={d.id} title={d.name} description={`${d.key} · version ${d.version}${versions > 1 ? ` (${versions} versions published)` : ''} · ${titleCase(d.subject_type)} process`}>
                 <ol className="space-y-2">
                   {d.definition.stages.map((s: any, i: number) => (
-                    <li key={s.key} className="flex gap-3 rounded-md border border-line p-2.5">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">{i + 1}</span>
+                    <li key={s.key} className="flex gap-3 rounded-lg border border-line p-3">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-medium text-brand-700">{i + 1}</span>
                       <div className="min-w-0 text-sm">
                         <p className="font-medium text-ink">{s.name}</p>
                         <p className="text-xs text-ink-muted">
@@ -178,7 +178,7 @@ function Workflows() {
                           {s.sla_hours ? ` · SLA ${s.sla_hours} h` : ''}
                           {s.escalate_to_role ? ` · escalates to ${titleCase(s.escalate_to_role)}` : ''}
                         </p>
-                        {s.condition && <p className="text-xs text-violet-800">Only when {s.condition.field} {s.condition.op} {String(s.condition.value)}</p>}
+                        {s.condition && <p className="text-xs text-brand-700">Only when {s.condition.field} {s.condition.op} {String(s.condition.value)}</p>}
                       </div>
                     </li>
                   ))}
@@ -219,13 +219,13 @@ function Audit() {
       <form onSubmit={(e) => { e.preventDefault(); setApplied({ category, actor: actor.trim() }); }} className="flex flex-wrap items-end gap-3 border-b border-line p-4">
         <Field label="Category">
           {(props) => (
-            <select {...props} value={category} onChange={(e) => setCategory(e.target.value)} className={`${inputClass} w-44`}>
+            <select {...props} value={category} onChange={(e) => setCategory(e.target.value)} className={`${inputClass} w-44!`}>
               <option value="">All</option>
               {['case', 'workflow', 'incident', 'alert', 'device', 'asset', 'tenant', 'notification', 'security', 'ai', 'pipeline'].map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
             </select>
           )}
         </Field>
-        <Field label="Actor (username)">{(props) => <input {...props} value={actor} onChange={(e) => setActor(e.target.value)} className={`${inputClass} w-52`} />}</Field>
+        <Field label="Actor (username)">{(props) => <input {...props} value={actor} onChange={(e) => setActor(e.target.value)} className={`${inputClass} w-52!`} />}</Field>
         <Button type="submit">Apply</Button>
         {audit.data && <p className="ml-auto text-xs text-ink-muted">{audit.data.total} matching record(s); showing the latest {audit.data.items.length}</p>}
       </form>
@@ -236,7 +236,7 @@ function Audit() {
         {detail && (
           <div className="space-y-3">
             <KeyValue items={[['Occurred', dateTime(detail.occurred_at)], ['Actor', detail.actor_username ?? detail.actor_id ?? '—'], ['Event id', detail.event_id], ['Correlation id', detail.correlation_id], ['Caused by', detail.causation_id ?? '—'], ['Record', `${detail.aggregate_type}:${detail.aggregate_id}`]]} />
-            <pre tabIndex={0} className="max-h-64 overflow-auto rounded bg-slate-50 p-3 font-mono text-xs">{JSON.stringify(detail.payload, null, 2)}</pre>
+            <pre tabIndex={0} className="max-h-64 overflow-auto rounded-lg bg-raised p-3 font-mono text-xs">{JSON.stringify(detail.payload, null, 2)}</pre>
           </div>
         )}
       </Dialog>
@@ -250,7 +250,16 @@ export default function AdminPage() {
   const [tab, setTab] = useState<Tab>(available[0]!);
   return (
     <>
-      <PageHeader title="Administration" description="Tenant configuration, industry packs, organisation, roles, workflow definitions and the audit trail." />
+      <PageHeader
+        title="Administration"
+        description="Tenant configuration, industry packs, organisation, roles, workflow definitions and the audit trail."
+        actions={
+          <span className="flex flex-wrap gap-2">
+            <a className="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm text-ink hover:bg-raised" href="/admin/people/">People and roles</a>
+            <a className="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm text-ink hover:bg-raised" href="/admin/pack-builder/">Pack builder</a>
+          </span>
+        }
+      />
       <div role="tablist" aria-label="Administration sections" className="mb-6 flex flex-wrap gap-1 border-b border-line">
         {available.map((t) => (
           <button key={t} role="tab" type="button" aria-selected={tab === t} onClick={() => setTab(t)} className={`-mb-px rounded-t-md border-b-2 px-4 py-2 text-sm font-medium ${tab === t ? 'border-brand-600 text-brand-700' : 'border-transparent text-ink-muted hover:text-ink'}`}>

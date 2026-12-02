@@ -11,3 +11,4 @@ export * from './resilience.js';
 export * from './health.controller.js';
 export * from './platform.module.js';
 export * from './bootstrap.js';
+export * from './mail.js';

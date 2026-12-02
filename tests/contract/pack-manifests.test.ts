@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 // Compiled output (`npm run build`): the sources use `.js` import specifiers, which Node cannot map back to `.ts`.
 import { compareVersions, PackManifest, resolvePackInstall, SUBJECT_TYPES } from '@titan/contracts';
 import { FormFields } from '../../services/case-service/dist/forms.js';
+import { KNOWN_DATASETS, KNOWN_ICONS } from '../../services/tenant-service/dist/pack-references.js';
 import { Definition } from '../../services/workflow-service/dist/engine.js';
 
 const PACKS_DIR = fileURLToPath(new URL('../../services/tenant-service/packs', import.meta.url));
@@ -19,13 +20,9 @@ const manifests = readdirSync(PACKS_DIR).flatMap((id) =>
     .map((file) => ({ id, file, raw: JSON.parse(readFileSync(path.join(PACKS_DIR, id, file), 'utf8')) })),
 );
 
-// Names a manifest may refer to. Kept in step with the services that implement them
-// (analytics-service datasets and templates, ai-gateway-service tools, web icons).
-const DATASETS = new Set([
-  'approval_turnaround', 'pending_tasks', 'incidents_by_severity', 'incidents_by_category', 'sensor_availability', 'water_level_trend',
-  'asset_maintenance_status', 'metric_trend', 'maintenance_requests', 'maintenance_work_orders', 'work_order_turnaround',
-]);
-const ICONS = new Set(['layout-dashboard', 'inbox', 'boxes', 'siren', 'bot', 'settings', 'life-buoy', 'gauge', 'file-text', 'clipboard-check', 'activity', 'map', 'factory', 'wrench', 'building', 'map-pin', 'shopping-cart', 'bar-chart', 'plug', 'video', 'network']);
+// Names a manifest may refer to: the same lists the pack builder checks drafts against.
+const DATASETS = new Set<string>(KNOWN_DATASETS);
+const ICONS = new Set<string>(KNOWN_ICONS);
 
 describe('industry pack manifests', () => {
   it('ships the expected packs', () => {

@@ -18,7 +18,14 @@ export default function MaintenancePage() {
       <PageHeader
         title="Maintenance"
         description="Requests go through the approval process their type names; an approved request becomes a work order."
-        actions={<span className="flex gap-2"><Link className="rounded-md border border-line bg-white px-3 py-1.5 text-sm shadow-sm hover:bg-slate-50" href="/maintenance/planning/">Planning and inspections</Link><Button variant="primary" onClick={() => setRaising(true)}>Raise request</Button></span>}
+        actions={
+          <span className="flex flex-wrap gap-2">
+            {[['/maintenance/my-work/', 'My work'], ['/maintenance/calendar/', 'Calendar'], ['/maintenance/planning/', 'Plans and inspections']].map(([href, label]) => (
+              <Link key={href} className="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm text-ink hover:bg-raised" href={href}>{label}</Link>
+            ))}
+            <Button variant="primary" onClick={() => setRaising(true)}>Raise request</Button>
+          </span>
+        }
       />
       <div className="space-y-6">
         {hasRole('maintenance_technician') && <WorkOrdersTable mine pack={pack} title="My work orders" />}

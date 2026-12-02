@@ -2,7 +2,8 @@ export function dateTime(value: string | null | undefined): string {
   if (!value) return '—';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  // Short and 24-hour so it fits a table cell on one line: "1 Dec 2026, 08:38".
+  return d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
 export function timeOnly(value: string | null | undefined): string {
@@ -31,9 +32,13 @@ export function duration(hours: number | null | undefined): string {
   return `${(hours / 24).toFixed(1)} d`;
 }
 
+// Words that keep their capitals in sentence case ("iot_operator" -> "IoT operator").
+const ACRONYMS: Record<string, string> = { iot: 'IoT', ai: 'AI', gis: 'GIS', dr: 'DR', kpi: 'KPI', sla: 'SLA', id: 'ID', hvac: 'HVAC', cnc: 'CNC', pdf: 'PDF', csv: 'CSV', rfq: 'RFQ', mfa: 'MFA' };
+
 export function titleCase(value: string | null | undefined): string {
   if (!value) return '—';
-  return value.replace(/[_-]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+  const text = value.replace(/[_-]+/g, ' ').replace(/\b[a-z]+\b/gi, (w) => ACRONYMS[w.toLowerCase()] ?? w);
+  return text.replace(/^\w/, (c) => c.toUpperCase());
 }
 
 export function number(value: number | null | undefined, digits = 0): string {

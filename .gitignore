@@ -20,3 +20,5 @@ tests/e2e/playwright-report/
 playwright-report/
 test-results/
 .tools/
+# demo story timeline (written by scripts/demo/story.mjs)
+infrastructure/demo/timeline.json

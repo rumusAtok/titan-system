@@ -16,11 +16,16 @@ Specification: [tenant.openapi.json](tenant.openapi.json)
 | Method | Path |
 | --- | --- |
 | DELETE | `/api/tenant/workspace/dashboards/{key}` |
+| GET | `/api/tenant/access/people` |
 | GET | `/api/tenant/departments` |
 | GET | `/api/tenant/entitlements` |
 | GET | `/api/tenant/jurisdictions` |
 | GET | `/api/tenant/memberships` |
 | GET | `/api/tenant/memberships/me` |
+| GET | `/api/tenant/pack-drafts` |
+| GET | `/api/tenant/pack-drafts/references` |
+| GET | `/api/tenant/pack-drafts/{id}` |
+| GET | `/api/tenant/pack-drafts/{id}/export` |
 | GET | `/api/tenant/packs` |
 | GET | `/api/tenant/packs/catalog` |
 | GET | `/api/tenant/packs/catalog/{id}/{version}` |
@@ -34,6 +39,8 @@ Specification: [tenant.openapi.json](tenant.openapi.json)
 | GET | `/api/tenant/workspace` |
 | POST | `/api/tenant/departments` |
 | POST | `/api/tenant/jurisdictions` |
+| POST | `/api/tenant/pack-drafts` |
+| POST | `/api/tenant/pack-drafts/check` |
 | POST | `/api/tenant/packs/import` |
 | POST | `/api/tenant/packs/{id}/activate` |
 | POST | `/api/tenant/packs/{id}/deactivate` |
@@ -41,7 +48,10 @@ Specification: [tenant.openapi.json](tenant.openapi.json)
 | POST | `/api/tenant/platform/entitlements/republish` |
 | POST | `/api/tenant/sites` |
 | POST | `/api/tenant/tenants` |
+| PUT | `/api/tenant/access/people/{id}/roles` |
+| PUT | `/api/tenant/access/people/{id}/sites` |
 | PUT | `/api/tenant/memberships/{userId}` |
+| PUT | `/api/tenant/pack-drafts/{id}` |
 | PUT | `/api/tenant/packs/{id}/config` |
 | PUT | `/api/tenant/tenants/current/config` |
 | PUT | `/api/tenant/workspace/dashboards/{key}` |
@@ -203,6 +213,7 @@ Specification: [maintenance.openapi.json](maintenance.openapi.json)
 
 | Method | Path |
 | --- | --- |
+| GET | `/api/maintenance/planning/calendar` |
 | GET | `/api/maintenance/planning/inspection-plans` |
 | GET | `/api/maintenance/planning/pm-plans` |
 | GET | `/api/maintenance/planning/rounds` |
@@ -229,6 +240,7 @@ Specification: [maintenance.openapi.json](maintenance.openapi.json)
 | POST | `/api/maintenance/work-orders/{id}/complete` |
 | POST | `/api/maintenance/work-orders/{id}/start` |
 | PUT | `/api/maintenance/settings` |
+| PUT | `/api/maintenance/work-orders/{id}/checklist` |
 
 ## TITAN document-service (`/api/document`)
 
@@ -297,6 +309,8 @@ Specification: [procurement.openapi.json](procurement.openapi.json)
 | POST | `/api/procurement/rfqs` |
 | POST | `/api/procurement/rfqs/{id}/award` |
 | POST | `/api/procurement/rfqs/{id}/cancel` |
+| POST | `/api/procurement/rfqs/{id}/invitations` |
+| POST | `/api/procurement/rfqs/{id}/invitations/{supplierCode}/revoke` |
 | POST | `/api/procurement/rfqs/{id}/quotations` |
 | POST | `/api/procurement/stock/adjust` |
 | POST | `/api/procurement/stock/issue` |

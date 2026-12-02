@@ -47,7 +47,7 @@ export default function DisasterRecoveryPage() {
               <div className="mb-6 flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4" role="note">
                 <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
                 <p className="text-sm text-amber-900">
-                  <span className="font-semibold">{titleCase(d.topology.kind)}.</span> {d.topology.notice}
+                  <span className="font-medium">{titleCase(d.topology.kind)}.</span> {d.topology.notice}
                 </p>
               </div>
 
@@ -83,7 +83,7 @@ export default function DisasterRecoveryPage() {
                   <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
                     <table className="min-w-full divide-y divide-line text-sm">
                       <caption className="sr-only">Recovery objectives per tier and the latest observed values</caption>
-                      <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-ink-muted">
+                      <thead className="text-left text-xs text-ink-muted">
                         <tr>
                           <th scope="col" className="px-4 py-2">Tier</th>
                           <th scope="col" className="px-4 py-2 text-right">Target RTO</th>
@@ -148,7 +148,7 @@ export default function DisasterRecoveryPage() {
                     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
                       <table className="min-w-full divide-y divide-line text-sm" data-testid="drill-history">
                         <caption className="sr-only">Recovery drills</caption>
-                        <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-ink-muted">
+                        <thead className="text-left text-xs text-ink-muted">
                           <tr>
                             <th scope="col" className="px-4 py-2">Started</th>
                             <th scope="col" className="px-4 py-2">Type</th>
@@ -201,9 +201,9 @@ export default function DisasterRecoveryPage() {
                         operations workstation, where the operator sees each check before promotion and can abort safely.
                       </p>
                       <ul className="list-disc space-y-1 pl-5">
-                        <li>Backup and restore test: <code className="rounded bg-slate-100 px-1 font-mono text-xs">npm run dr:restore-drill</code></li>
-                        <li>Failover drill (asks for confirmation before promotion): <code className="rounded bg-slate-100 px-1 font-mono text-xs">npm run dr:failover-drill</code></li>
-                        <li>Controlled failback: <code className="rounded bg-slate-100 px-1 font-mono text-xs">npm run dr:failback</code></li>
+                        <li>Backup and restore test: <code className="rounded-lg bg-raised px-1 font-mono text-xs">npm run dr:restore-drill</code></li>
+                        <li>Failover drill (asks for confirmation before promotion): <code className="rounded-lg bg-raised px-1 font-mono text-xs">npm run dr:failover-drill</code></li>
+                        <li>Controlled failback: <code className="rounded-lg bg-raised px-1 font-mono text-xs">npm run dr:failback</code></li>
                       </ul>
                       <p className="text-xs text-ink-muted">See the failover and failback runbook for the full procedure, the abort points and the production differences.</p>
                     </div>
@@ -224,7 +224,7 @@ export default function DisasterRecoveryPage() {
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
                 <table className="min-w-full divide-y divide-line text-sm" data-testid="service-health">
                   <caption className="sr-only">Service health</caption>
-                  <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-ink-muted">
+                  <thead className="text-left text-xs text-ink-muted">
                     <tr>
                       <th scope="col" className="px-4 py-2">Service</th>
                       <th scope="col" className="px-4 py-2">Status</th>

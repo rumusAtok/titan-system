@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useEffect, useState } from 'react';
 import { ActionButton, fileToBase64 } from '@/components/module-kit';
-import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, KeyValue, PageHeader, QueryView, StatusBadge, inputClass } from '@/components/ui';
+import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, KeyValue, PageHeader, QueryView, StatusBadge, inputClass, Ref } from '@/components/ui';
 import { api, download } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { ago, dateTime, titleCase } from '@/lib/format';
@@ -87,7 +87,7 @@ function DocumentDetail({ id }: { id: string }) {
         {(d) => (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-semibold">{d.reference_no} · {d.title}</h2>
+              <h2 className="text-lg font-medium"><Ref>{d.reference_no}</Ref> · {d.title}</h2>
               <Badge tone={CLASS_TONE[d.classification]}>{titleCase(d.classification)}</Badge>
               <StatusBadge status={d.status} />
               {d.legal_hold && <Badge tone="danger">Legal hold</Badge>}
@@ -102,7 +102,7 @@ function DocumentDetail({ id }: { id: string }) {
               ]}
             />
             <div>
-              <h3 className="mb-2 text-sm font-semibold">Versions</h3>
+              <h3 className="mb-2 text-sm font-medium">Versions</h3>
               <ul className="divide-y divide-line rounded border border-line">
                 {d.versions.map((v: any) => (
                   <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
@@ -137,7 +137,7 @@ function DocumentDetail({ id }: { id: string }) {
               </div>
             )}
             <div>
-              <h3 className="mb-2 text-sm font-semibold">Linked records</h3>
+              <h3 className="mb-2 text-sm font-medium">Linked records</h3>
               {d.links.length === 0 ? <p className="text-sm text-ink-muted">None.</p> : (
                 <ul className="text-sm">{d.links.map((l: any) => <li key={`${l.subject_type}:${l.subject_id}`}>{titleCase(l.subject_type)} <code className="text-xs">{l.subject_id}</code></li>)}</ul>
               )}
@@ -154,7 +154,7 @@ function DocumentDetail({ id }: { id: string }) {
               </div>
             )}
             <div>
-              <h3 className="mb-2 text-sm font-semibold">History</h3>
+              <h3 className="mb-2 text-sm font-medium">History</h3>
               <ol className="space-y-1 text-sm">{d.events.map((e: any, i: number) => <li key={i}><span className="text-ink-muted">{dateTime(e.occurred_at)}</span> · {e.message}{e.actor ? ` (${e.actor})` : ''}</li>)}</ol>
             </div>
           </div>
@@ -186,7 +186,7 @@ function Content() {
     router.replace(`/documents/?id=${docId}`);
   };
   const columns: Column<any>[] = [
-    { key: 'ref', header: 'Reference', value: (d) => d.reference_no, cell: (d) => <button className="font-medium text-brand-700 hover:underline" onClick={() => open(d.id)}>{d.reference_no}</button> },
+    { key: 'ref', header: 'Reference', value: (d) => d.reference_no, cell: (d) => <button className="font-medium text-brand-700 hover:underline" onClick={() => open(d.id)}><Ref>{d.reference_no}</Ref></button> },
     { key: 'title', header: 'Title', value: (d) => d.title, cell: (d) => <span>{d.title}{d.snippet && <span className="block text-xs text-ink-muted">…{d.snippet}…</span>}</span> },
     { key: 'type', header: 'Type', value: (d) => d.document_type, cell: (d) => titleCase(d.document_type) },
     { key: 'class', header: 'Classification', value: (d) => d.classification, cell: (d) => <Badge tone={CLASS_TONE[d.classification]}>{titleCase(d.classification)}</Badge> },

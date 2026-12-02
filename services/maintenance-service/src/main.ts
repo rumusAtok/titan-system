@@ -14,8 +14,9 @@ import {
   MaintenanceService,
   MaintenanceSettings,
   PLANNING_ROLES,
+  SaveChecklist,
 } from './maintenance.service.js';
-import { CompleteRound, CreateInspectionPlan, CreatePmPlan, PlanningService, SetActive } from './planning.service.js';
+import { CalendarQuery, CompleteRound, CreateInspectionPlan, CreatePmPlan, PlanningService, SetActive } from './planning.service.js';
 
 @ApiTags('maintenance')
 @ApiBearerAuth()
@@ -94,6 +95,13 @@ class MaintenanceController {
     return this.maintenance.complete(user, id, body);
   }
 
+  @Put('work-orders/:id/checklist')
+  @RequireRoles(...STAFF_ROLES)
+  @ApiOperation({ summary: 'Save which checklist items are ticked while the work is in progress (the assigned technician, or a planner)' })
+  saveChecklist(@CurrentUser() user: Principal, @Param('id', uuidParam) id: string, @ZBody(SaveChecklist) body: z.infer<typeof SaveChecklist>) {
+    return this.maintenance.saveChecklist(user, id, body);
+  }
+
   @Post('work-orders/:id/cancel')
   @HttpCode(200)
   @RequireRoles(...PLANNING_ROLES)
@@ -130,6 +138,12 @@ class MaintenanceController {
 @RequireRoles(...STAFF_ROLES)
 class PlanningController {
   constructor(@Inject(PlanningService) private readonly planning: PlanningService) {}
+
+  @Get('calendar')
+  @ApiOperation({ summary: 'Planned maintenance between two dates (at most 62 days): opened preventive work orders, inspection rounds and future plan dates' })
+  calendar(@CurrentUser() user: Principal, @ZQuery(CalendarQuery) query: z.infer<typeof CalendarQuery>) {
+    return this.planning.calendar(user, query.from, query.to);
+  }
 
   @Get('upcoming')
   @ApiOperation({ summary: 'Preventive and inspection plans due within `days` days, and rounds waiting' })

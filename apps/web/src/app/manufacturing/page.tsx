@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { WorkOrdersTable } from '@/components/maintenance';
-import { Badge, Card, EmptyState, PageHeader, QueryView, SimulatedTag, StatusBadge } from '@/components/ui';
+import { Badge, Card, EmptyState, PageHeader, QueryView, SimulatedTag, StatusBadge, Ref } from '@/components/ui';
 import { DashboardView } from '@/components/widgets';
 import { api } from '@/lib/api';
 import { ago, number, titleCase } from '@/lib/format';
@@ -57,7 +57,7 @@ export default function ManufacturingPage() {
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Machine condition table">
                 <table className="min-w-full divide-y divide-line text-sm">
                   <caption className="sr-only">Machines and their latest condition readings</caption>
-                  <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-ink-muted">
+                  <thead className="text-left text-xs text-ink-muted">
                     <tr>
                       <th scope="col" className="px-4 py-2">Machine</th>
                       <th scope="col" className="px-4 py-2">Status</th>
@@ -75,8 +75,8 @@ export default function ManufacturingPage() {
                         <tr key={asset.id}>
                           <td className="px-4 py-2"><Link className="font-medium text-brand-700 hover:underline" href={`/assets/?id=${asset.id}`}>{asset.code}</Link> {asset.name}</td>
                           <td className="px-4 py-2"><StatusBadge status={asset.status} /></td>
-                          <td className={`px-4 py-2 text-right tabular-nums ${vibrationWarning !== undefined && v > vibrationWarning ? 'font-semibold text-red-700' : ''}`}>{v === undefined ? '—' : number(v, 2)}</td>
-                          <td className={`px-4 py-2 text-right tabular-nums ${temperatureLimit !== undefined && t > temperatureLimit ? 'font-semibold text-red-700' : ''}`}>{t === undefined ? '—' : number(t, 1)}</td>
+                          <td className={`px-4 py-2 text-right tabular-nums ${vibrationWarning !== undefined && v > vibrationWarning ? 'font-medium text-red-700' : ''}`}>{v === undefined ? '—' : number(v, 2)}</td>
+                          <td className={`px-4 py-2 text-right tabular-nums ${temperatureLimit !== undefined && t > temperatureLimit ? 'font-medium text-red-700' : ''}`}>{t === undefined ? '—' : number(t, 1)}</td>
                           <td className="px-4 py-2 text-right tabular-nums">{readings.spindle_load ? number(readings.spindle_load.value, 0) : '—'}</td>
                           <td className="px-4 py-2 text-ink-muted">{monitor ? (readings.vibration_rms ? ago(readings.vibration_rms.observed_at) : 'No reading yet') : 'No monitor'}</td>
                         </tr>
@@ -95,7 +95,7 @@ export default function ManufacturingPage() {
               <ul className="divide-y divide-line">
                 {list.map((i) => (
                   <li key={i.id} className="px-4 py-2 text-sm">
-                    <Link className="font-medium text-brand-700 hover:underline" href={`/incidents/?id=${i.id}`}>{i.reference_no}</Link> {i.title}
+                    <Link className="font-medium text-brand-700 hover:underline" href={`/incidents/?id=${i.id}`}><Ref>{i.reference_no}</Ref></Link> {i.title}
                     <div className="mt-0.5 flex gap-2"><Badge tone={i.severity === 'critical' ? 'danger' : 'warn'}>{titleCase(i.severity)}</Badge><StatusBadge status={i.status} />{i.response_overdue && <Badge tone="danger">Response overdue</Badge>}</div>
                   </li>
                 ))}

@@ -90,11 +90,11 @@ function CaseDetail() {
       <div className="mb-4"><InlineError error={action.error} /></div>
 
       {myTasks.data && myTasks.data.length > 0 && (
-        <div className="mb-6 rounded-lg border border-sky-300 bg-sky-50 p-4" role="region" aria-label="Your pending decision">
+        <div className="mb-6 rounded-xl border border-brand-100 bg-brand-50 p-4" role="region" aria-label="Your pending decision">
           {myTasks.data.map((t) => (
             <div key={t.id} className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-sky-900">
-                <span className="font-semibold">{t.stage_name}</span> is waiting for your decision as {titleCase(t.role)}
+              <p className="text-sm text-brand-900">
+                <span className="font-medium">{t.stage_name}</span> is waiting for your decision as {titleCase(t.role)}
                 {t.due_at && <> (due {dateTime(t.due_at)})</>}.
               </p>
               <Button variant="primary" onClick={() => setDeciding(t)}>
@@ -161,7 +161,7 @@ function CaseDetail() {
                   <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
                     <table className="min-w-full divide-y divide-line text-sm">
                       <caption className="sr-only">Decisions</caption>
-                      <thead className="text-left text-xs uppercase tracking-wide text-ink-muted">
+                      <thead className="text-left text-xs text-ink-muted">
                         <tr>
                           <th scope="col" className="py-2 pr-4">Stage</th>
                           <th scope="col" className="py-2 pr-4">Decision</th>
@@ -203,10 +203,10 @@ function CaseDetail() {
                   return (
                     <li key={s.key} className="flex gap-3" aria-current={current ? 'step' : undefined}>
                       <span className="mt-0.5">
-                        {done ? <Check className="h-5 w-5 text-green-700" aria-hidden="true" /> : current ? <Clock className="h-5 w-5 text-sky-700" aria-hidden="true" /> : <Circle className="h-5 w-5 text-slate-300" aria-hidden="true" />}
+                        {done ? <Check className="h-5 w-5 text-green-700" aria-hidden="true" /> : current ? <Clock className="h-5 w-5 text-brand-700" aria-hidden="true" /> : <Circle className="h-5 w-5 text-slate-300" aria-hidden="true" />}
                       </span>
                       <div>
-                        <p className={`text-sm ${current ? 'font-semibold text-ink' : 'text-ink'}`}>
+                        <p className={`text-sm ${current ? 'font-medium text-ink' : 'text-ink'}`}>
                           {s.name} <span className="sr-only">({done ? 'completed' : current ? 'in progress' : 'not started'})</span>
                         </p>
                         <p className="text-xs text-ink-muted">

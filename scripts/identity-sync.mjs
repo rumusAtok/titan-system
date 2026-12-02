@@ -8,7 +8,7 @@
 // demo users it knows. It never deletes or changes a password of an existing
 // user. Development and test installations only; it uses the Keycloak
 // bootstrap administrator from .env.
-import { roles, users } from '../infrastructure/docker/keycloak/identity-data.mjs';
+import { accessAdminClient, roles, users } from '../infrastructure/docker/keycloak/identity-data.mjs';
 import { config } from './lib/titan-client.mjs';
 
 const REALM = 'titan';
@@ -75,6 +75,51 @@ for (const [username, firstName, lastName, tenant, department, realmRoles] of us
   if (missing.length) {
     await kc('POST', `/users/${user.id}/role-mappings/realm`, missing);
     note(`roles ${missing.map((m) => m.name).join(', ')} for ${username}`);
+  }
+}
+
+// Role-administration client for tenant-service (added after the first release).
+const secret = env[accessAdminClient.secretEnv];
+if (!secret) {
+  console.log(`  ! ${accessAdminClient.secretEnv} is not set in .env: skipping the ${accessAdminClient.clientId} client (role administration stays unavailable)`);
+} else {
+  let [client] = (await kc('GET', `/clients?clientId=${accessAdminClient.clientId}`)).body;
+  if (!client) {
+    await kc('POST', '/clients', {
+      clientId: accessAdminClient.clientId,
+      name: accessAdminClient.clientId,
+      description: 'tenant-service role administration (Keycloak admin API only)',
+      enabled: true,
+      publicClient: false,
+      clientAuthenticatorType: 'client-secret',
+      secret,
+      standardFlowEnabled: false,
+      implicitFlowEnabled: false,
+      directAccessGrantsEnabled: false,
+      serviceAccountsEnabled: true,
+    });
+    [client] = (await kc('GET', `/clients?clientId=${accessAdminClient.clientId}`)).body;
+    note(`client ${accessAdminClient.clientId}`);
+  }
+  // Keycloak 26.8+ accepts admin API calls only from tokens carrying the admin API audience,
+  // which the built-in `kc-admin-api` client scope adds.
+  const defaults = new Set((await kc('GET', `/clients/${client.id}/default-client-scopes`)).body.map((x) => x.name));
+  if (!defaults.has('kc-admin-api')) {
+    const scope = (await kc('GET', '/client-scopes')).body.find((x) => x.name === 'kc-admin-api');
+    if (!scope) throw new Error('this Keycloak has no kc-admin-api client scope; role administration needs Keycloak 26.8 or later');
+    await kc('PUT', `/clients/${client.id}/default-client-scopes/${scope.id}`);
+    note(`client scope kc-admin-api for ${accessAdminClient.clientId}`);
+  }
+  const account = (await kc('GET', `/clients/${client.id}/service-account-user`)).body;
+  const [management] = (await kc('GET', '/clients?clientId=realm-management')).body;
+  const heldClientRoles = new Set((await kc('GET', `/users/${account.id}/role-mappings/clients/${management.id}`)).body.map((r) => r.name));
+  const wanted = [];
+  for (const name of accessAdminClient.realmManagementRoles) {
+    if (!heldClientRoles.has(name)) wanted.push((await kc('GET', `/clients/${management.id}/roles/${name}`)).body);
+  }
+  if (wanted.length) {
+    await kc('POST', `/users/${account.id}/role-mappings/clients/${management.id}`, wanted.map((r) => ({ id: r.id, name: r.name })));
+    note(`realm-management roles ${wanted.map((r) => r.name).join(', ')} for ${accessAdminClient.clientId}`);
   }
 }
 

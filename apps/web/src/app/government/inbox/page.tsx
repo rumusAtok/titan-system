@@ -50,7 +50,7 @@ export default function InboxPage() {
               toolbar={
                 <>
                   <label className="sr-only" htmlFor="kind-filter">Type</label>
-                  <select id="kind-filter" value={kind} onChange={(e) => setKind(e.target.value)} className={`${inputClass} w-auto`}>
+                  <select id="kind-filter" value={kind} onChange={(e) => setKind(e.target.value)} className={`${inputClass} w-auto!`}>
                     <option value="">Cases and incidents</option>
                     <option value="case">Cases only</option>
                     <option value="incident">Incidents only</option>
@@ -58,7 +58,7 @@ export default function InboxPage() {
                   {canSeeAll && (
                     <>
                       <label className="sr-only" htmlFor="inbox-scope">Scope</label>
-                      <select id="inbox-scope" value={scope} onChange={(e) => setScope(e.target.value as 'mine' | 'all')} className={`${inputClass} w-auto`}>
+                      <select id="inbox-scope" value={scope} onChange={(e) => setScope(e.target.value as 'mine' | 'all')} className={`${inputClass} w-auto!`}>
                         <option value="mine">My tasks</option>
                         <option value="all">All pending tasks</option>
                       </select>

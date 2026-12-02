@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import type { JwtVerifier, Principal } from '@titan/authentication';
 import { createLogger } from '@titan/observability';
 import { describe, expect, it, vi } from 'vitest';
-import { createProxy, createWebhookRelay } from './proxy.js';
+import { createPortalRelay, createProxy, createWebhookRelay } from './proxy.js';
 import { TokenBucketLimiter } from './rate-limit.js';
 import { buildUpstreams } from './upstreams.js';
 
@@ -174,6 +174,25 @@ describe('gateway proxy', () => {
     expect(healthy.res.statusCode).toBe(200);
   });
 
+  it('does not hold a client that leaves mid-request against the service', async () => {
+    const hanging = vi.fn(
+      (_url: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))),
+    );
+    const upstreams = buildUpstreams({});
+    const handler = createProxy({ upstreams, verifier, limiter: new TokenBucketLimiter(600, 600), logger: createLogger('test'), fetchImpl: hanging as unknown as typeof fetch });
+    for (let i = 0; i < 6; i++) {
+      const res = new FakeResponse();
+      const pending = handler(request('GET', '/analytics/kpis/summary', { authorization: 'Bearer good' }), res as unknown as ServerResponse, vi.fn());
+      await vi.waitFor(() => expect(hanging).toHaveBeenCalledTimes(i + 1));
+      res.emit('close');
+      await pending;
+    }
+    // Six departures, no retries, and the circuit stays closed for everyone else.
+    expect(hanging).toHaveBeenCalledTimes(6);
+    expect(upstreams.get('analytics')!.breaker.status).toBe('closed');
+  });
+
   it('refuses an oversized request body', async () => {
     const { call } = setup(vi.fn() as unknown as typeof fetch);
     const { res } = await call(request('POST', '/case/cases', { authorization: 'Bearer good' }, 'x'.repeat(9 * 1024 * 1024)));
@@ -224,6 +243,45 @@ describe('webhook relay', () => {
     const limited = relay(fetchImpl as unknown as typeof fetch, 1);
     await limited(request('POST', `/${ID}`, {}, '{}'));
     expect((await limited(request('POST', `/${ID}`, {}, '{}'))).statusCode).toBe(429);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('supplier portal relay', () => {
+  function relay(fetchImpl: typeof fetch, perMinute = 600) {
+    const upstream = buildUpstreams({}).get('procurement')!;
+    const handler = createPortalRelay({ upstream, limiter: new TokenBucketLimiter(perMinute, perMinute), logger: createLogger('test'), fetchImpl });
+    return async (req: IncomingMessage) => {
+      const res = new FakeResponse();
+      const finished = new Promise<void>((resolve) => res.once('finish', () => resolve()));
+      await handler(req, res as unknown as ServerResponse);
+      await finished;
+      return res;
+    };
+  }
+
+  it('forwards the invitation header and body to the two portal routes only, never a bearer token', async () => {
+    const fetchImpl = vi.fn(async () => json(201, { ok: true }));
+    const res = await relay(fetchImpl as unknown as typeof fetch)(request('POST', '/quotation', { 'content-type': 'application/json', 'x-titan-invitation': 'tok', authorization: 'Bearer stolen', 'x-tenant-id': 'other' }, '{"lines":[]}'));
+    expect(res.statusCode).toBe(201);
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit & { headers: Record<string, string>; body: Buffer }];
+    expect(url).toBe('http://procurement-service:3000/portal/quotation');
+    expect(init.headers['x-titan-invitation']).toBe('tok');
+    expect(init.headers.authorization).toBeUndefined();
+    expect(init.headers['x-tenant-id']).toBeUndefined();
+    expect(init.body.toString()).toBe('{"lines":[]}');
+  });
+
+  it('refuses other paths and methods, oversized bodies and callers over the rate limit', async () => {
+    const fetchImpl = vi.fn(async () => json(200, {}));
+    const call = relay(fetchImpl as unknown as typeof fetch);
+    expect((await call(request('GET', '/../api/procurement/rfqs'))).statusCode).toBe(404);
+    expect((await call(request('POST', '/invitation'))).statusCode).toBe(404);
+    expect((await call(request('DELETE', '/quotation'))).statusCode).toBe(404);
+    expect((await call(request('POST', '/quotation', {}, 'x'.repeat(70 * 1024)))).statusCode).toBe(413);
+    const limited = relay(fetchImpl as unknown as typeof fetch, 1);
+    await limited(request('GET', '/invitation'));
+    expect((await limited(request('GET', '/invitation'))).statusCode).toBe(429);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

@@ -72,6 +72,8 @@ describe('Preventive maintenance', () => {
 
   it('parts used are booked out of stores and costed, with labour at the tenant rate', async () => {
     const settings = await api(PLANNER, 'GET', '/api/maintenance/settings');
+    // Every run uses two bearings; count the shelf to a known level so this run does not depend on earlier ones.
+    await api(STORES, 'POST', '/api/procurement/stock/adjust', { sku: 'BRG-6205', location: 'MAIN-STORE', counted: 6, note: 'Test set-up: shelf counted before the parts test' });
     const stockBefore = (await api(STORES, 'GET', '/api/procurement/items')).find((i: any) => i.sku === 'BRG-6205');
     const before = Number(stockBefore.locations.find((l: any) => l.location === 'MAIN-STORE').on_hand);
     const order = plan.order;

@@ -1,4 +1,8 @@
 import type { Logger } from '@titan/observability';
+import { MAIL_CATCHER_HOSTS, smtpSend } from '@titan/platform';
+
+// The SMTP transport moved to @titan/platform (procurement sends supplier invitations too).
+export { MAIL_CATCHER_HOSTS, smtpSend };
 
 export interface OutboundEmail {
   to: string;
@@ -30,73 +34,6 @@ export class LogEmailAdapter implements EmailAdapter {
       throw new Error('simulated transport failure (reserved test domain)');
     }
     this.logger.info({ notification_id: message.notificationId, to: message.to, subject: message.subject }, 'email recorded by log adapter (not sent)');
-  }
-}
-
-/** Hosts the mail-catcher adapter may connect to. A local catcher only, never a real relay. */
-export const MAIL_CATCHER_HOSTS = ['mailpit', 'localhost', '127.0.0.1'];
-
-/** Minimal SMTP dialogue (RFC 5321) for a local mail catcher: no TLS, no authentication. */
-export async function smtpSend(opts: { host: string; port: number; from: string; to: string; subject: string; body: string; timeoutMs?: number }): Promise<void> {
-  const { connect } = await import('node:net');
-  const socket = connect({ host: opts.host, port: opts.port });
-  socket.setEncoding('utf8');
-  socket.setTimeout(opts.timeoutMs ?? 10_000);
-  let buffer = '';
-  const waiters: ((line: string) => void)[] = [];
-  const failures: ((err: Error) => void)[] = [];
-  socket.on('data', (chunk: string) => {
-    buffer += chunk;
-    // A reply ends with a line whose 4th character is a space ("250 ok"); "250-..." lines continue it.
-    let m: RegExpExecArray | null;
-    while ((m = /^(\d{3}) [^\r\n]*\r?\n/m.exec(buffer))) {
-      const end = m.index + m[0].length;
-      const reply = buffer.slice(0, end);
-      buffer = buffer.slice(end);
-      waiters.shift()?.(reply);
-    }
-  });
-  const fail = (err: Error) => failures.forEach((f) => f(err));
-  socket.on('error', fail);
-  socket.on('timeout', () => {
-    fail(new Error('SMTP timeout'));
-    socket.destroy();
-  });
-  const reply = () =>
-    new Promise<string>((resolve, reject) => {
-      waiters.push(resolve);
-      failures.push(reject);
-    });
-  const expect = async (code: string, send?: string) => {
-    const pending = reply();
-    if (send !== undefined) socket.write(`${send}\r\n`);
-    const r = await pending;
-    if (!r.startsWith(code)) throw new Error(`SMTP: expected ${code}, got ${r.trim()}`);
-  };
-  const header = (s: string) => s.replace(/[\r\n]+/g, ' ');
-  try {
-    await expect('220');
-    await expect('250', 'EHLO titan.local');
-    await expect('250', `MAIL FROM:<${opts.from}>`);
-    await expect('250', `RCPT TO:<${opts.to}>`);
-    await expect('354', 'DATA');
-    const body = opts.body.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
-    const message = [
-      `From: TITAN <${opts.from}>`,
-      `To: <${opts.to}>`,
-      `Subject: ${header(opts.subject)}`,
-      `Date: ${new Date().toUTCString()}`,
-      'MIME-Version: 1.0',
-      'Content-Type: text/plain; charset=utf-8',
-      'Content-Transfer-Encoding: 8bit',
-      '',
-      body,
-      '.',
-    ].join('\r\n');
-    await expect('250', message);
-    await expect('221', 'QUIT').catch(() => undefined);
-  } finally {
-    socket.end();
   }
 }
 

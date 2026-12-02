@@ -2,8 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
+import { RoundDialog } from '@/components/maintenance';
 import { ActionButton } from '@/components/module-kit';
-import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, PageHeader, QueryView, StatusBadge, inputClass } from '@/components/ui';
+import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, PageHeader, QueryView, StatusBadge, inputClass, Ref } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dateTime, titleCase } from '@/lib/format';
@@ -56,60 +57,6 @@ function NewPmPlan({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-function RoundDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const client = useQueryClient();
-  const round = useQuery({ queryKey: ['planning', 'round', id], queryFn: () => api<any>(`/api/maintenance/planning/rounds/${id}`), enabled: !!id });
-  const [answers, setAnswers] = useState<Record<string, boolean | number | ''>>({});
-  const [notes, setNotes] = useState('');
-  const [result, setResult] = useState<any>(null);
-  const done = useMutation({
-    mutationFn: () => api<any>(`/api/maintenance/planning/rounds/${id}/complete`, { method: 'POST', body: { results: Object.fromEntries(Object.entries(answers).filter(([, v]) => v !== '')), notes } }),
-    onSuccess: async (r) => {
-      setResult(r);
-      await Promise.all(KEYS.map((k) => client.invalidateQueries({ queryKey: k })));
-    },
-  });
-  const close = () => {
-    setAnswers({});
-    setNotes('');
-    setResult(null);
-    onClose();
-  };
-  const r = round.data;
-  return (
-    <Dialog open={!!id} onClose={close} title={r ? `${r.reference_no}: ${r.plan_name}` : 'Inspection'} footer={<><Button onClick={close}>Close</Button>{r?.status === 'due' && !result && <Button variant="primary" type="submit" form="round">Record results</Button>}</>}>
-      {r && (
-        <form id="round" className="space-y-3" onSubmit={(e: FormEvent) => { e.preventDefault(); done.mutate(); }}>
-          <p className="text-sm text-ink-muted">Due {r.due_on}{r.asset_code ? ` · ${r.asset_code}` : ''}{r.location ? ` · ${r.location}` : ''} · for {titleCase(r.assigned_role)}</p>
-          {r.checklist.map((item: any) => (
-            <div key={item.key}>
-              {item.kind === 'pass_fail' ? (
-                <fieldset disabled={r.status !== 'due' || !!result}>
-                  <legend className="text-sm">{item.question}</legend>
-                  <label className="mr-4 text-sm"><input type="radio" name={item.key} checked={(r.results?.[item.key] ?? answers[item.key]) === true} onChange={() => setAnswers({ ...answers, [item.key]: true })} /> Pass</label>
-                  <label className="text-sm"><input type="radio" name={item.key} checked={(r.results?.[item.key] ?? answers[item.key]) === false} onChange={() => setAnswers({ ...answers, [item.key]: false })} /> Fail</label>
-                </fieldset>
-              ) : (
-                <Field label={`${item.question}${item.unit ? ` (${item.unit})` : ''}`} hint={`Acceptable: ${item.min ?? '−∞'} to ${item.max ?? '∞'}`}>
-                  {(p) => <input {...p} type="number" step="any" disabled={r.status !== 'due' || !!result} className={inputClass} value={String(r.results?.[item.key] ?? answers[item.key] ?? '')} onChange={(e) => setAnswers({ ...answers, [item.key]: e.target.value === '' ? '' : Number(e.target.value) })} />}
-                </Field>
-              )}
-            </div>
-          ))}
-          {r.status === 'due' && !result && <Field label="Notes">{(p) => <textarea {...p} rows={2} className={inputClass} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>}
-          <InlineError error={done.error} />
-          {(result || r.status === 'completed') && (
-            <div role="status" className="rounded bg-slate-50 p-2 text-sm">
-              {result ? (result.findings.length ? `${result.findings.length} finding(s): requests ${result.finding_requests.join(', ')} raised for approval.` : 'All items passed.') : `Completed by ${r.performed_by} ${dateTime(r.completed_at)}; ${r.findings} finding(s).`}
-              {r.finding_requests?.length > 0 && <ul>{r.finding_requests.map((x: any) => <li key={x.id}><a className="text-brand-700 hover:underline" href={`/maintenance/request/?id=${x.id}`}>{x.reference_no}</a> {x.title} · {x.status}</li>)}</ul>}
-            </div>
-          )}
-        </form>
-      )}
-    </Dialog>
-  );
-}
-
 export default function PlanningPage() {
   const { hasRole } = useAuth();
   const planner = hasRole(...PLANNERS);
@@ -140,7 +87,7 @@ export default function PlanningPage() {
     ...(planner ? [{ key: 'act', header: '', cell: (p: any) => p.active && <ActionButton invalidate={KEYS} run={() => api(`/api/maintenance/planning/inspection-plans/${p.id}/generate`, { method: 'POST' })}>Make next round due</ActionButton> }] : []),
   ];
   const roundColumns: Column<any>[] = [
-    { key: 'ref', header: 'Round', value: (r) => r.reference_no, cell: (r) => <button className="font-medium text-brand-700 hover:underline" onClick={() => setRoundId(r.id)}>{r.reference_no}</button> },
+    { key: 'ref', header: 'Round', value: (r) => r.reference_no, cell: (r) => <button className="font-medium text-brand-700 hover:underline" onClick={() => setRoundId(r.id)}><Ref>{r.reference_no}</Ref></button> },
     { key: 'plan', header: 'Inspection', value: (r) => r.plan_name, cell: (r) => r.plan_name },
     { key: 'due', header: 'Due', value: (r) => r.due_on, cell: (r) => r.due_on },
     { key: 'status', header: 'Status', value: (r) => r.status, cell: (r) => <StatusBadge status={r.status} /> },
@@ -165,7 +112,7 @@ export default function PlanningPage() {
                 <p>Work orders are costed at <strong>{s.labor_rate_per_hour} {s.currency}</strong> per hour; parts come from store <strong>{s.parts_store}</strong> unless named.</p>
                 {planner && (
                   <>
-                    <Field label="New rate per hour">{(p) => <input {...p} type="number" min={0} step="0.5" className={`${inputClass} w-28`} value={rate} onChange={(e) => setRate(e.target.value)} />}</Field>
+                    <Field label="New rate per hour">{(p) => <input {...p} type="number" min={0} step="0.5" className={`${inputClass} w-28!`} value={rate} onChange={(e) => setRate(e.target.value)} />}</Field>
                     <ActionButton disabled={rate === ''} invalidate={[['planning']]} run={() => api('/api/maintenance/settings', { method: 'PUT', body: { ...s, labor_rate_per_hour: Number(rate) } })} onDone={() => setRate('')}>Save rate</ActionButton>
                   </>
                 )}

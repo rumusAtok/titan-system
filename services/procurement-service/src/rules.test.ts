@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkReceipt, isLow, lineTotal, replenishmentQuantity, requestTotal } from './rules.js';
+import { checkReceipt, invitationExpiry, invitationState, isLow, lineTotal, PORTAL_TOKEN, replenishmentQuantity, requestTotal } from './rules.js';
 
 describe('amounts', () => {
   it('adds money without binary rounding errors', () => {
@@ -60,5 +60,24 @@ describe('sourcing and budgets', () => {
     expect(budgetPosition(10000, 9000.5, 999.5)).toEqual({ available: 999.5, over: false });
     expect(budgetPosition(10000, 9000.5, 999.51)).toEqual({ available: 999.5, over: true });
     expect(budgetPosition(null, 5, 1_000_000)).toEqual({ available: null, over: false });
+  });
+});
+
+describe('supplier portal invitations', () => {
+  const now = new Date('2026-06-10T12:00:00Z');
+  it('expires at the end of the reply day, in UTC', () => {
+    expect(invitationExpiry('2026-06-10').toISOString()).toBe('2026-06-10T23:59:59.999Z');
+  });
+  it('is usable only while not revoked, not expired and the request is open', () => {
+    const live = { expires_at: '2026-06-10T23:59:59.999Z', revoked_at: null };
+    expect(invitationState(live, 'open', now)).toBe('active');
+    expect(invitationState(live, 'awarded', now)).toBe('closed');
+    expect(invitationState({ ...live, revoked_at: '2026-06-09T00:00:00Z' }, 'open', now)).toBe('revoked');
+    expect(invitationState({ ...live, expires_at: '2026-06-10T12:00:00Z' }, 'open', now)).toBe('expired');
+  });
+  it('accepts only well-formed tokens', () => {
+    expect(PORTAL_TOKEN.test('a'.repeat(43))).toBe(true);
+    expect(PORTAL_TOKEN.test('a'.repeat(42))).toBe(false);
+    expect(PORTAL_TOKEN.test(`${'a'.repeat(42)}/`)).toBe(false);
   });
 });

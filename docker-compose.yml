@@ -139,6 +139,7 @@ services:
       # request arrived on; services fetch keys over the internal network.
       KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_LOG_LEVEL: ${KC_LOG_LEVEL:-info}
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
       KC_METRICS_ENABLED: "true"
@@ -148,6 +149,7 @@ services:
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD}
       SVC_PIPELINE_CLIENT_SECRET: ${SVC_PIPELINE_CLIENT_SECRET}
       SVC_AI_CLIENT_SECRET: ${SVC_AI_CLIENT_SECRET}
+      SVC_ACCESS_CLIENT_SECRET: ${SVC_ACCESS_CLIENT_SECRET:-}
       TITAN_WEB_ORIGIN: ${WEB_ORIGIN}
     ports:
       - "127.0.0.1:${KEYCLOAK_HOST_PORT}:8080"
@@ -180,7 +182,7 @@ services:
       SERVICE_NAME: gateway
       WEB_ORIGIN: ${WEB_ORIGIN}
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
-      TITAN_ENVIRONMENT: local-development
+      TITAN_ENVIRONMENT: ${TITAN_ENVIRONMENT:-local-development}
       # Read-only statistics access for the disaster-recovery dashboard.
       MONITOR_DATABASE_URL: postgres://titan_monitor:${DB_DEV_PASSWORD}_titan_monitor@postgres:5432/postgres
       DR_MONITOR_DATABASE_URL: postgres://titan_monitor:${DB_DEV_PASSWORD}_titan_monitor@postgres-dr:5432/postgres
@@ -203,7 +205,7 @@ services:
       # Public URLs as seen by the browser.
       TITAN_GATEWAY_URL: http://localhost:${GATEWAY_HOST_PORT}
       TITAN_KEYCLOAK_URL: ${KEYCLOAK_PUBLIC_URL}
-      TITAN_ENVIRONMENT: local-development
+      TITAN_ENVIRONMENT: ${TITAN_ENVIRONMENT:-local-development}
       # The camera page may play HLS from the local video test server.
       TITAN_VIDEO_ORIGIN: http://localhost:${VIDEO_HOST_PORT:-8888}
       # Map background tiles; empty = public OpenStreetMap server, "none" = no external requests.
@@ -228,6 +230,10 @@ services:
       DB_APP_ROLE: tenant_app
       DATABASE_URL: postgres://tenant_app:${DB_DEV_PASSWORD}_tenant_app@${DB_HOST:-postgres}:5432/titan_tenant
       DATABASE_OWNER_URL: postgres://tenant_owner:${DB_DEV_PASSWORD}_tenant_owner@${DB_HOST:-postgres}:5432/titan_tenant
+      # Role administration through the Keycloak admin API (svc-access service account; ADR-0017).
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      ACCESS_ADMIN_CLIENT_ID: svc-access
+      ACCESS_ADMIN_CLIENT_SECRET: ${SVC_ACCESS_CLIENT_SECRET:-}
 
   case-service:
     <<: *node-service
@@ -434,6 +440,11 @@ services:
       DB_APP_ROLE: procurement_app
       DATABASE_URL: postgres://procurement_app:${DB_DEV_PASSWORD}_procurement_app@${DB_HOST:-postgres}:5432/titan_procurement
       DATABASE_OWNER_URL: postgres://procurement_owner:${DB_DEV_PASSWORD}_procurement_owner@${DB_HOST:-postgres}:5432/titan_procurement
+      # Supplier-portal invitations go to the local mail catcher only (rule 15).
+      EMAIL_ADAPTER: ${EMAIL_ADAPTER:-mailpit}
+      MAIL_CATCHER_HOST: mailpit
+      MAIL_CATCHER_PORT: "1025"
+      SUPPLIER_PORTAL_URL: ${WEB_ORIGIN}/supplier/
 
   report-service:
     <<: *node-service
@@ -913,10 +924,11 @@ services:
     mem_limit: 512m
 
 networks:
+  # Named so tests and tools can join them; the demo environment (scripts/demo) uses its own names.
   titan:
-    name: titan
+    name: ${TITAN_NETWORK:-titan}
   titan-dr:
-    name: titan-dr
+    name: ${TITAN_DR_NETWORK:-titan-dr}
 
 volumes:
   clamav-data:

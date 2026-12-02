@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useState } from 'react';
 import { DecisionDialog, type WorkflowTask } from '@/components/decision';
-import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, KeyValue, PageHeader, QueryView, StatusBadge, inputClass } from '@/components/ui';
+import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, KeyValue, PageHeader, QueryView, StatusBadge, inputClass, Ref } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { ago, dateTime, titleCase } from '@/lib/format';
@@ -169,7 +169,7 @@ function IncidentList() {
   const names = new Map((categories.data ?? []).map((c) => [c.key, c.name]));
 
   const columns: Column<any>[] = [
-    { key: 'ref', header: 'Reference', value: (i) => i.reference_no, cell: (i) => <span className="font-medium">{i.reference_no}</span> },
+    { key: 'ref', header: 'Reference', value: (i) => i.reference_no, cell: (i) => <span className="font-medium"><Ref>{i.reference_no}</Ref></span> },
     { key: 'title', header: 'Title', value: (i) => i.title, cell: (i) => i.title },
     { key: 'category', header: 'Category', value: (i) => i.category, cell: (i) => names.get(i.category) ?? titleCase(i.category) },
     { key: 'severity', header: 'Severity', value: (i) => i.severity, cell: (i) => <Badge tone={SEVERITY_TONE[i.severity]}>{titleCase(i.severity)}</Badge> },
@@ -198,13 +198,13 @@ function IncidentList() {
               toolbar={
                 <>
                   <label className="sr-only" htmlFor="incident-status">Status</label>
-                  <select id="incident-status" value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} w-auto`}>
+                  <select id="incident-status" value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} w-auto!`}>
                     <option value="active">Active</option>
                     <option value="">All</option>
                     {['open', 'acknowledged', 'resolved', 'closed'].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}
                   </select>
                   <label className="sr-only" htmlFor="incident-category">Category</label>
-                  <select id="incident-category" value={category} onChange={(e) => setCategory(e.target.value)} className={`${inputClass} w-auto`}>
+                  <select id="incident-category" value={category} onChange={(e) => setCategory(e.target.value)} className={`${inputClass} w-auto!`}>
                     <option value="">Every category</option>
                     {(categories.data ?? []).map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
                   </select>

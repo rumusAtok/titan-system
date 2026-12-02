@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import { type FormEvent, useState } from 'react';
 import { ActionButton } from '@/components/module-kit';
-import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, PageHeader, QueryView, Spinner, inputClass } from '@/components/ui';
+import { Badge, Button, Card, type Column, DataTable, Dialog, Field, InlineError, PageHeader, QueryView, Spinner, inputClass, Ref } from '@/components/ui';
 import type { LayerCollection } from '@/components/zone-map';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -86,14 +86,14 @@ export default function ZonesPage() {
   const zones = useQuery({ queryKey: ['geo', 'zones'], queryFn: () => api<any[]>('/api/geo/zones') });
   const incidents = useQuery({ queryKey: ['geo', 'incidents'], queryFn: () => api<any[]>('/api/geo/incidents'), refetchInterval: 15_000 });
   const zoneColumns: Column<any>[] = [
-    { key: 'code', header: 'Code', value: (z) => z.code, cell: (z) => <span className={selected === z.code ? 'font-semibold text-brand-700' : 'font-medium'}>{z.code}</span> },
+    { key: 'code', header: 'Code', value: (z) => z.code, cell: (z) => <span className={selected === z.code ? 'font-medium text-brand-700' : 'font-medium'}>{z.code}</span> },
     { key: 'name', header: 'Name', value: (z) => z.name, cell: (z) => z.name },
     { key: 'type', header: 'Type', value: (z) => z.zone_type, cell: (z) => titleCase(z.zone_type) },
     { key: 'area', header: 'Area', value: (z) => Number(z.area_m2), cell: (z) => `${number(Number(z.area_m2) / 1e6, 2)} km²`, align: 'right' },
     { key: 'watch', header: 'Watches incidents', value: (z) => (z.watch_incidents ? z.notify_role : ''), cell: (z) => (z.watch_incidents ? <Badge tone="info">Notifies {titleCase(z.notify_role)}</Badge> : '—') },
   ];
   const incidentColumns: Column<any>[] = [
-    { key: 'ref', header: 'Incident', value: (i) => i.reference_no, cell: (i) => <a className="font-medium text-brand-700 hover:underline" href={`/incidents/?id=${i.incident_id}`}>{i.reference_no}</a> },
+    { key: 'ref', header: 'Incident', value: (i) => i.reference_no, cell: (i) => <a className="font-medium text-brand-700 hover:underline" href={`/incidents/?id=${i.incident_id}`}><Ref>{i.reference_no}</Ref></a> },
     { key: 'title', header: 'Title', value: (i) => i.title, cell: (i) => i.title },
     { key: 'severity', header: 'Severity', value: (i) => i.severity, cell: (i) => <Badge tone={i.severity === 'critical' ? 'danger' : i.severity === 'warning' ? 'warn' : 'info'}>{titleCase(i.severity)}</Badge> },
     { key: 'via', header: 'Located by', value: (i) => i.located_via, cell: (i) => titleCase(i.located_via) },

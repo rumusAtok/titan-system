@@ -612,7 +612,7 @@
             "bearer": []
           }
         ],
-        "summary": "Request for quotation: items, quantities and invited suppliers (nobody is contacted by TITAN)",
+        "summary": "Request for quotation: items, quantities and invited suppliers (suppliers are contacted only through invitations)",
         "tags": [
           "procurement-sourcing"
         ]
@@ -697,6 +697,65 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "procurement-sourcing"
+        ]
+      }
+    },
+    "/rfqs/{id}/invitations": {
+      "post": {
+        "operationId": "SourcingController_invite",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "supplier_code": {
+                    "pattern": "^[A-Z0-9][A-Z0-9_-]{1,31}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "supplier_code"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send an invited supplier a personal supplier-portal link (e-mail to the local mail catcher only); the link is returned once",
+        "tags": [
+          "procurement-sourcing"
+        ]
+      }
+    },
+    "/rfqs/{id}/invitations/{supplierCode}/revoke": {
+      "post": {
+        "operationId": "SourcingController_revokeInvitation",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Withdraw the portal link of a supplier",
         "tags": [
           "procurement-sourcing"
         ]

@@ -103,3 +103,23 @@ export function laborCost(hours: number | null, rate: number): number | null {
   if (hours === null) return null;
   return Math.round(hours * rate * 100) / 100;
 }
+
+/**
+ * Dates a plan falls due between `from` and `to` (inclusive), starting at its next due date and
+ * stepping by its interval. Used for the calendar's "planned" entries; at most `limit` dates.
+ */
+export function occurrencesBetween(nextDueOn: string, intervalDays: number, from: string, to: string, limit = 62): string[] {
+  if (intervalDays < 1) return [];
+  const out: string[] = [];
+  const end = new Date(`${to}T00:00:00Z`).getTime();
+  const start = new Date(`${from}T00:00:00Z`).getTime();
+  for (let t = new Date(`${nextDueOn}T00:00:00Z`).getTime(); t <= end && out.length < limit; t += intervalDays * DAY_MS) {
+    if (t >= start) out.push(isoDay(new Date(t)));
+  }
+  return out;
+}
+
+/** Ticked checklist items must be distinct positions of the checklist. */
+export function validChecklistTicks(done: number[], checklistLength: number): boolean {
+  return new Set(done).size === done.length && done.every((i) => Number.isInteger(i) && i >= 0 && i < checklistLength);
+}

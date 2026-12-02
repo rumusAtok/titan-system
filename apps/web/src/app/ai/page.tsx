@@ -56,7 +56,7 @@ function AnswerView({ answer }: { answer: Answer }) {
       )}
       {answer.sources.length > 0 && (
         <div className="mt-3 border-t border-line pt-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Sources</p>
+          <p className="text-xs font-medium text-ink-muted">Sources</p>
           <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-xs text-ink">
             {answer.sources.map((s, i) => (
               <li key={`${s.id}-${i}`}>
@@ -69,7 +69,7 @@ function AnswerView({ answer }: { answer: Answer }) {
       {answer.generated_by.kind === 'model' && answer.evidence && (
         <details className="mt-2 text-xs">
           <summary className="cursor-pointer text-brand-700">Show the records this answer is based on</summary>
-          <pre tabIndex={0} className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-2 font-mono text-[11px] text-ink">{answer.evidence}</pre>
+          <pre tabIndex={0} className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-raised p-2 font-mono text-[11px] text-ink">{answer.evidence}</pre>
         </details>
       )}
     </div>
@@ -165,7 +165,7 @@ function Reports() {
         {(rows) => (
           <ul className="space-y-3">
             {rows.map((r) => (
-              <li key={r.id} className="rounded-md border border-line">
+              <li key={r.id} className="rounded-xl border border-line">
                 <details>
                   <summary className="flex cursor-pointer flex-wrap items-center gap-2 px-3 py-2 text-sm">
                     <span className="font-medium text-ink">{r.title}</span>
@@ -251,7 +251,7 @@ function Documents() {
         <div className="mt-3 space-y-2">
           <p className="text-xs text-ink-muted">{search.data.results.length} passage(s) · {search.data.retrieval} search</p>
           {search.data.results.map((r: any, i: number) => (
-            <div key={i} className={`rounded-md border p-3 text-sm ${r.flagged ? 'border-amber-300 bg-amber-50' : 'border-line'}`}>
+            <div key={i} className={`rounded-xl border p-3 text-sm ${r.flagged ? 'border-amber-300 bg-amber-50' : 'border-line'}`}>
               <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
                 {r.title} <Badge>{r.classification}</Badge>
                 {r.flagged && <Badge tone="warn">Flagged: contains instructions aimed at an AI model</Badge>}
@@ -261,7 +261,7 @@ function Documents() {
           ))}
         </div>
       )}
-      <h3 className="mb-1 mt-4 text-xs font-semibold uppercase tracking-wide text-ink-muted">Library</h3>
+      <h3 className="mb-1 mt-4 text-xs font-medium text-ink-muted">Library</h3>
       <QueryView query={docs} what="The document library" isEmpty={(d) => d.length === 0} empty={<p className="text-sm text-ink-muted">No documents have been approved for retrieval.</p>}>
         {(rows) => (
           <ul className="divide-y divide-line text-sm">

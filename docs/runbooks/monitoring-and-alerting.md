@@ -37,7 +37,7 @@ Service health and metrics endpoints are not reachable through the public API.
 | `titan_events_published_total` | counter (`event_type`) | Outbox relay throughput |
 | `titan_events_consumed_total` | counter (`event_type`, `outcome`: processed, duplicate, retry, dead_letter, invalid) | Consumer health |
 | `titan_outbox_pending` | gauge | Events waiting for the broker |
-| `titan_upstream_requests_total` | counter (`upstream`, `outcome`) | Gateway calls: ok, error, timeout, circuit_open, rejected |
+| `titan_upstream_requests_total` | counter (`upstream`, `outcome`) | Gateway calls: ok, error, timeout, circuit_open, rejected, cancelled (the caller left; not counted against the circuit) |
 | `titan_circuit_breaker_open` | gauge (`upstream`) | 1 while the gateway refuses to call a service |
 | `titan_telemetry_messages_total`, `titan_telemetry_readings_total` | counters | Ingestion by outcome and quality |
 | `titan_gateway_sse_clients` | gauge | Connected live-stream clients |

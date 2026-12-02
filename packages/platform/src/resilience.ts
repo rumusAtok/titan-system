@@ -14,6 +14,14 @@ export class CircuitOpenError extends Error {
   }
 }
 
+/** The caller gave up (e.g. the browser left the page): neither a success nor a failure of the dependency. */
+export class CancelledError extends Error {
+  constructor(message = 'the caller cancelled the request') {
+    super(message);
+    this.name = 'CancelledError';
+  }
+}
+
 export class BulkheadFullError extends Error {
   constructor(public readonly upstream: string) {
     super(`too many concurrent calls to ${upstream}`);
@@ -71,7 +79,8 @@ export class CircuitBreaker {
       this.onSuccess();
       return result;
     } catch (err) {
-      this.onFailure();
+      // A cancelled call says nothing about the dependency's health.
+      if (!(err instanceof CancelledError)) this.onFailure();
       throw err;
     } finally {
       if (status === 'half_open') this.trialInFlight = false;
@@ -138,7 +147,7 @@ export async function retry<T>(fn: (attempt: number) => Promise<T>, options: Ret
     } catch (err) {
       lastError = err;
       if (attempt === options.attempts) break;
-      if (err instanceof CircuitOpenError || err instanceof BulkheadFullError) break;
+      if (err instanceof CircuitOpenError || err instanceof BulkheadFullError || err instanceof CancelledError) break;
       if (options.retryable && !options.retryable(err)) break;
       await sleep(Math.random() * Math.min(max, base * 2 ** (attempt - 1)));
     }

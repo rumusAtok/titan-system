@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { ago, dateTime, number, titleCase } from '@/lib/format';
 import type { DashboardDef, Widget } from '@/lib/workspace';
 import { Chart } from './chart';
-import { Badge, Card, ErrorState, Spinner } from './ui';
+import { Card, ErrorState, Spinner } from './ui';
 
 interface DatasetResult {
   dataset: string;
@@ -78,7 +78,18 @@ export function WidgetView({ widget }: { widget: Widget }) {
         grid: { left: 48, right: 16, top: 16, bottom: 40 },
         xAxis: { type: 'category', data: categories.map(titleCase) },
         yAxis: { type: 'value', minInterval: 1 },
-        series: [{ type: 'bar', data: categories.map((c) => aggregate(rows.filter((r) => String(r[widget.category!]) === c), widget.value!.column, widget.value!.agg) ?? 0) }],
+        series: [
+          {
+            type: 'bar',
+            barMaxWidth: 28,
+            itemStyle: { borderRadius: [4, 4, 0, 0] },
+            data: (() => {
+              const values = categories.map((c) => aggregate(rows.filter((r) => String(r[widget.category!]) === c), widget.value!.column, widget.value!.agg) ?? 0);
+              const top = Math.max(...values);
+              return values.map((v) => ({ value: v, itemStyle: { color: v === top && v > 0 ? '#2f5fd0' : '#c8c8cc' } }));
+            })(),
+          },
+        ],
       };
     }
     return null;
@@ -88,13 +99,13 @@ export function WidgetView({ widget }: { widget: Widget }) {
   const computed = query.data?.freshness?.computed_at;
 
   return (
-    <Card title={widget.title} description={widget.description || undefined} className={span} actions={computed ? <Badge tone="info">{ago(computed)}</Badge> : undefined}>
+    <Card title={widget.title} description={widget.description || undefined} className={span} actions={computed ? <span className="text-xs tabular-nums text-ink-muted" title={`Computed ${dateTime(computed)}`}>{ago(computed)}</span> : undefined}>
       <div data-testid={`widget-${widget.id}`}>
         {query.isPending && <Spinner label="Loading…" />}
         {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} what={widget.title} />}
         {query.data && !computed && <p className="text-sm text-ink-muted">Not computed yet: the figures appear after the next data pipeline run.</p>}
         {query.data && computed && widget.type === 'stat' && widget.value && (
-          <p className="text-3xl font-semibold tabular-nums text-ink" data-stat-value>
+          <p className="text-[32px] font-medium leading-10 tabular-nums text-ink" data-stat-value>
             {(() => {
               const v = aggregate(query.data.rows, widget.value.column, widget.value.agg);
               return v === null ? '—' : `${number(v, widget.value.agg === 'avg' ? 1 : 0)}${widget.unit ? ` ${widget.unit}` : ''}`;
@@ -109,10 +120,10 @@ export function WidgetView({ widget }: { widget: Widget }) {
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`${widget.title} table`}>
               <table className="min-w-full divide-y divide-line text-sm">
                 <caption className="sr-only">{widget.title}</caption>
-                <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-ink-muted">
+                <thead className="text-left text-xs text-ink-muted">
                   <tr>
                     {widget.columns.map((c) => (
-                      <th key={c.column} scope="col" className="px-3 py-2">
+                      <th key={c.column} scope="col" className="px-3 py-2 font-medium">
                         {c.label}
                       </th>
                     ))}
@@ -141,10 +152,10 @@ export function WidgetView({ widget }: { widget: Widget }) {
 export function DashboardView({ dashboard }: { dashboard: DashboardDef }) {
   return (
     <section aria-labelledby={`dashboard-${dashboard.key}`} className="mb-8">
-      <h2 id={`dashboard-${dashboard.key}`} className="text-lg font-semibold text-ink">
+      <h2 id={`dashboard-${dashboard.key}`} className="text-lg font-medium text-ink">
         {dashboard.title}
       </h2>
-      {dashboard.description && <p className="mb-3 text-sm text-ink-muted">{dashboard.description}</p>}
+      {dashboard.description && <p className="mb-4 text-sm text-ink-secondary">{dashboard.description}</p>}
       {dashboard.widgets.length === 0 ? (
         <p className="text-sm text-ink-muted">Every widget of this dashboard has been hidden by your administrator.</p>
       ) : (

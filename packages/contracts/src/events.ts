@@ -21,6 +21,10 @@ export const EventCatalog = {
   'tenant.department.created.v1': z.object({ department_id: uuid, code: z.string(), name: z.string() }),
   'tenant.config.updated.v1': z.object({ tenant_id: uuid, keys: z.array(z.string()) }),
   'tenant.site.created.v1': z.object({ site_id: uuid, code: z.string(), name: z.string(), kind: z.string(), parent_id: uuid.nullable() }),
+  /** A tenant administrator changed the roles of a person of their organisation (applied in the identity provider). */
+  'tenant.user.roles.changed.v1': z.object({ user_id: z.string(), username: z.string(), added: z.array(z.string()), removed: z.array(z.string()), changed_by: z.string() }),
+  /** The sites a person works at were recorded (not yet used to filter records). */
+  'tenant.user.site_scope.changed.v1': z.object({ user_id: z.string(), username: z.string(), site_codes: z.array(z.string()), changed_by: z.string() }),
   /**
    * A pack was activated, upgraded, reconfigured or re-synchronised for a
    * tenant. `install` carries the templates each owning service installs
@@ -514,6 +518,26 @@ export const EventCatalog = {
     total_amount: z.number(),
     lowest: z.boolean(),
     awarded_by: z.string(),
+  }),
+  /** A supplier was sent a personal link to answer a request for quotation. The link itself is never in an event. */
+  'procurement.rfq.invitation.issued.v1': z.object({
+    rfq_id: uuid,
+    reference_no: z.string(),
+    invitation_id: uuid,
+    supplier_id: uuid,
+    expires_at: ts,
+    emailed: z.boolean(),
+    issued_by: z.string(),
+  }),
+  /** A quotation was recorded, by a buyer or by the supplier through the supplier portal. */
+  'procurement.quotation.received.v1': z.object({
+    rfq_id: uuid,
+    reference_no: z.string(),
+    quotation_id: uuid,
+    supplier_id: uuid,
+    total_amount: z.number(),
+    currency: z.string(),
+    source: z.enum(['buyer', 'supplier_portal']),
   }),
   /** Parts named on a completed work order could not be booked out (not enough stock, or unknown item). */
   'procurement.stock.issue_failed.v1': z.object({ sku: z.string(), quantity: z.number(), location: z.string(), reference_type: z.string(), reference_id: z.string(), reason: z.string() }),

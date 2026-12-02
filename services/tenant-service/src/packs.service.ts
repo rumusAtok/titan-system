@@ -193,6 +193,11 @@ export class PacksService implements OnApplicationBootstrap {
     return this.manifest(packId, version);
   }
 
+  /** Released versions of a pack in this catalogue (empty for a pack that does not exist yet). */
+  releasedVersions(packId: string): string[] {
+    return this.versionsOf(packId);
+  }
+
   // ---------------------------------------------------------------------------
   // Tenant state
   // ---------------------------------------------------------------------------

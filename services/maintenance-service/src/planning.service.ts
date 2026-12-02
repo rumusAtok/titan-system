@@ -5,7 +5,7 @@ import { type Logger, newContext, runWithContext } from '@titan/observability';
 import { Db, DomainError, Entitlements, LOGGER, Outbox, type Q } from '@titan/platform';
 import { z } from 'zod';
 import { MaintenanceService, type RequestTypeRow } from './maintenance.service.js';
-import { type ChecklistItem, evaluateChecklist, isoDay, nextDueAfter, type Priority } from './rules.js';
+import { type ChecklistItem, evaluateChecklist, isoDay, nextDueAfter, occurrencesBetween, type Priority } from './rules.js';
 
 const SWEEP_MS = Number(process.env.MAINTENANCE_PLAN_SWEEP_MS ?? 60_000);
 const code = z.string().regex(/^[A-Z0-9][A-Z0-9_-]{1,31}$/);
@@ -106,6 +106,12 @@ interface RoundRow {
 
 const PM = `id, tenant_id, code, name, description, asset_id, request_type, priority, interval_days, lead_days, next_due_on::text AS next_due_on,
   estimated_hours, checklist, active`;
+
+/** A calendar window: from <= to, at most 62 days (two months as shown). */
+export const CalendarQuery = z
+  .object({ from: day, to: day })
+  .refine((v) => v.from <= v.to && (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <= 62, { message: 'from must not be after to, and the window is at most 62 days' });
+
 const IP = `id, tenant_id, code, name, asset_id, location, checklist, interval_days, next_due_on::text AS next_due_on, assigned_role, finding_request_type, active`;
 const TYPE = 'key, name, description, subject_type, workflow_key, default_priority, requester_roles, auto_from_incident_category, detail_fields, pack_id';
 
@@ -397,6 +403,51 @@ export class PlanningService implements OnApplicationBootstrap, OnApplicationShu
         },
       });
       return { id, reference_no: round.reference_no, findings: outcome.failures, finding_requests: raised };
+    });
+  }
+
+  /**
+   * Calendar of planned maintenance between two dates (at most 62 days): preventive work orders
+   * already opened and inspection rounds already generated, with their real status, plus the
+   * dates active plans will fall due later ("planned": nothing exists for them yet).
+   */
+  calendar(user: Principal, from: string, to: string) {
+    return this.db.tx(user.tenantId, async (q) => {
+      const runs = await q.query<{ plan_id: string; due_on: string; code: string; name: string; asset_code: string | null; work_order_id: string; reference_no: string; status: string; assignee_username: string | null }>(
+        `SELECT r.plan_id, r.due_on::text AS due_on, p.code, p.name, a.code AS asset_code, w.id AS work_order_id, w.reference_no, w.status, w.assignee_username
+           FROM pm_plan_runs r JOIN pm_plans p ON p.id = r.plan_id JOIN work_orders w ON w.id = r.work_order_id
+           LEFT JOIN asset_projection a ON a.asset_id = p.asset_id
+          WHERE r.due_on BETWEEN $1 AND $2`,
+        [from, to],
+      );
+      const rounds = await q.query<{ id: string; plan_id: string; due_on: string; code: string; name: string; asset_code: string | null; reference_no: string; status: string; findings: number }>(
+        `SELECT r.id, r.plan_id, r.due_on::text AS due_on, p.code, p.name, a.code AS asset_code, r.reference_no, r.status, r.findings
+           FROM inspection_rounds r JOIN inspection_plans p ON p.id = r.plan_id LEFT JOIN asset_projection a ON a.asset_id = r.asset_id
+          WHERE r.due_on BETWEEN $1 AND $2`,
+        [from, to],
+      );
+      const pmPlans = await q.query<{ id: string; code: string; name: string; asset_code: string | null; next_due_on: string; interval_days: number }>(
+        `SELECT p.id, p.code, p.name, a.code AS asset_code, p.next_due_on::text AS next_due_on, p.interval_days
+           FROM pm_plans p LEFT JOIN asset_projection a ON a.asset_id = p.asset_id WHERE p.active`,
+      );
+      const inspectionPlans = await q.query<{ id: string; code: string; name: string; asset_code: string | null; next_due_on: string; interval_days: number }>(
+        `SELECT p.id, p.code, p.name, a.code AS asset_code, p.next_due_on::text AS next_due_on, p.interval_days
+           FROM inspection_plans p LEFT JOIN asset_projection a ON a.asset_id = p.asset_id WHERE p.active`,
+      );
+      const taken = new Set([...runs.map((r) => `${r.plan_id}:${r.due_on}`), ...rounds.map((r) => `${r.plan_id}:${r.due_on}`)]);
+      const planned = (kind: 'preventive' | 'inspection', plans: typeof pmPlans) =>
+        plans.flatMap((p) =>
+          occurrencesBetween(p.next_due_on, p.interval_days, from, to)
+            .filter((d) => !taken.has(`${p.id}:${d}`))
+            .map((date) => ({ date, kind, status: 'planned', plan_id: p.id, code: p.code, title: p.name, asset_code: p.asset_code, reference_no: null, work_order_id: null, round_id: null, assignee: null })),
+        );
+      const entries = [
+        ...runs.map((r) => ({ date: r.due_on, kind: 'preventive', status: r.status, plan_id: r.plan_id, code: r.code, title: r.name, asset_code: r.asset_code, reference_no: r.reference_no, work_order_id: r.work_order_id, round_id: null, assignee: r.assignee_username })),
+        ...rounds.map((r) => ({ date: r.due_on, kind: 'inspection', status: r.status, plan_id: r.plan_id, code: r.code, title: r.name, asset_code: r.asset_code, reference_no: r.reference_no, work_order_id: null, round_id: r.id, assignee: null })),
+        ...planned('preventive', pmPlans),
+        ...planned('inspection', inspectionPlans),
+      ].sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
+      return { from, to, entries };
     });
   }
 
